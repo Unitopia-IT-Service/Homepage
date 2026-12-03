@@ -93,7 +93,7 @@ async function load(){const {data,error}=await sb.from("device_intakes").select(
 function syncNewButton(){const all=$("#kind").value==="all";$("#new").hidden=all;}
 function draw(){const q=$("#q").value.toLowerCase(),k=$("#kind").value,r=rows.filter(x=>(isAdmin||!DEFS[x.data.kind||"annahme"]?.internal)&&(k==="all"||(x.data.kind||"annahme")===k)&&(!q||JSON.stringify(x.data).toLowerCase().includes(q)||x.no.toLowerCase().includes(q)));
  syncNewButton();
- $("#list").innerHTML=`<div class="tw"><table class="t"><thead><tr><th>Nr.</th><th>Art</th><th>Datum</th><th>Kunde</th><th>Geräte / Projekte</th><th></th></tr></thead><tbody>${r.map(x=>{const D=defOf(x),kind=x.data.kind||"annahme";return `<tr class="r" data-id="${x.id}"><td>${esc(x.no)}</td><td>${esc(D.title)}${D.internal?' <span class="pill warn">intern</span>':""}</td><td>${dde(x.created_at)}</td><td>${esc(x.data.name)}</td><td>${esc(subjectLabel(x.data,kind))}${x.data.device_no?`<br><small>${esc(x.data.device_no)}</small>`:""}</td><td style="white-space:nowrap"><a href="#" data-edit="${x.id}">Bearbeiten</a> · ${D.exportDelete&&isAdmin?`<a href="#" data-exp="${x.id}">Sicher exportieren</a> · `:""}${isAdmin?`<a href="#" data-del="${x.id}">Löschen</a>`:""}</td></tr>`}).join("")||'<tr><td colspan="6" class="hint">Keine Protokolle.</td></tr>'}</tbody></table></div>`}
+ $("#list").innerHTML=`<div class="tw"><table class="t"><thead><tr><th>Nr.</th><th>Art</th><th>Datum</th><th>Kunde</th><th>Geräte / Projekte</th><th></th></tr></thead><tbody>${r.map(x=>{const D=defOf(x),kind=x.data.kind||"annahme";return `<tr class="r" data-id="${x.id}"><td>${esc(x.no)}</td><td>${esc(D.title)}${D.internal?' <span class="pill warn">intern</span>':""}</td><td>${dde(x.created_at)}</td><td>${esc(x.data.name)}</td><td>${esc(subjectLabel(x.data,kind))}${x.data.device_no?`<br><small>${esc(x.data.device_no)}</small>`:""}</td><td style="white-space:nowrap"><a href="#" data-edit="${x.id}">Bearbeiten</a> · ${kind==="zugang_intern"&&D.exportDelete&&isAdmin&&x.data.enc&&!x.data.secret_exported?`<a href="#" data-exp="${x.id}">Sicher exportieren</a> · `:""}${isAdmin?`<a href="#" data-del="${x.id}">Löschen</a>`:""}</td></tr>`}).join("")||'<tr><td colspan="6" class="hint">Keine Protokolle.</td></tr>'}</tbody></table></div>`}
 /* ---- Formular ---- */
 function field([n,l,t="text",req,sec,def],vals){if(t==="photos"){const n0=(vals&&vals.photos||[]).length;return `<div class="w"><label>${l}</label><div class="acc-bar" style="margin:6px 0"><label class="button button-ghost" style="cursor:pointer">📷 Foto aufnehmen<input id="ph-cam" type="file" accept="image/*" capture="environment" hidden></label><label class="button button-ghost" style="cursor:pointer">🖼 Aus Galerie<input id="ph-gal" type="file" accept="image/*" multiple hidden></label></div>${n0?`<p class="hint">Bereits gespeichert: ${n0} Foto${n0>1?"s":""} (neue werden hinzugefügt).</p>`:""}<div id="phv"></div></div>`}if(t==="customer"){const cur=vals&&vals[n]!=null?vals[n]:"";return `<label>${l}<select name="${n}"><option value="">— Kunde auswählen —</option>${accRows.filter(x=>x.kind==="customer").map(x=>`<option value="${x.id}" ${x.id===cur?"selected":""}>${esc(x.data.company||[x.data.first,x.data.last].filter(Boolean).join(" "))} · ${esc(x.data.no||"")}</option>`).join("")}</select></label>`}if(t==="ref"){const cur=vals&&vals[n]!=null?vals[n]:"";return `<label class="cb">${l}<input name="${n}" value="${esc(cur)}" placeholder="Auswählen oder Nummer / Kundenname tippen …" autocomplete="off" data-ref="1"><div class="cb-list" hidden></div></label>`}if(t==="generated"){const cur=vals&&vals[n]!=null?vals[n]:"";return `<label>${l}<input name="${n}" value="${esc(cur)}" placeholder="Wird beim Speichern automatisch vergeben" readonly aria-readonly="true"></label>`}const cur=vals&&vals[n]!=null?vals[n]:def,r=req?"required":"",v=cur!=null&&cur!==""?`value="${esc(cur)}"`:"";return t==="area"?`<label class="w">${l}<textarea name="${n}" rows="3" lang="de" spellcheck="true" autocapitalize="sentences">${esc(cur||"")}</textarea></label><div class="w" style="margin:-4px 0 6px"><button type="button" class="button button-ghost" style="padding:5px 12px;font-size:13px" data-spell="${n}">✓ Rechtschreibung prüfen</button><div data-spout="${n}"></div></div>`:t==="select"?`<label>${l}<select name="${n}">${TYPES.map(x=>`<option ${x===cur?"selected":""}>${x}</option>`).join("")}</select></label>`:`<label>${l}${sec?" 🔒":""}<input name="${n}" type="${t==="number"?"number":sec?"password":t}" ${t==="number"?'min="0" step="1"':""} ${r} ${v} ${sec?'autocomplete="off" spellcheck="false"':'lang="de" spellcheck="true"'}></label>`}
 function form(kind,row){const D=DEFS[kind],edit=!!row,vals=edit?row.data:null,sec=hasSecret(D)&&!edit,flds=edit?D.fields.filter(f=>!f[4]):D.fields;dlg.innerHTML=`<button data-close style="position:absolute;right:12px;top:8px;background:none;border:0;color:#fff;font-size:24px;cursor:pointer">×</button><h3>${edit?"Bearbeiten: ":""}${D.title}${edit?" "+esc(row.no):""}</h3><form id="f">${edit&&hasSecret(D)?'<p class="hint">Verschlüsselte Zugangsdaten (Benutzername / Passwort) lassen sich nicht nachträglich bearbeiten. Bitte dafür ein neues Protokoll anlegen.</p>':D.hint?`<p class="hint">${D.hint}</p>`:""}<div class="fg">${flds.map(f=>field(f,vals)).join("")}${sec?'<label class="w">Verschlüsselungs-Passwort (mind. 8 Zeichen) 🔒<input name="__pw" type="password" minlength="8" required autocomplete="new-password"></label>':""}</div>
@@ -127,49 +127,120 @@ async function print(r){const D=defOf(r),w=window.open("","_blank");if(!w){alert
  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.no)}</title>${CSS}<img src="${new URL("assets/logo-wortmarke.webp",location.href).href}" height="42" style="float:right" alt=""><p style="font-size:10px;color:#555">Unitopia IT-Service · Inh. André Kasper · Hosangweg 2 · 18528 Bergen auf Rügen</p><h2 style="font-size:20px">${D.title} ${esc(r.no)}</h2><p>Datum: ${new Date(r.created_at).toLocaleString("de-DE")}${r.data.edited_at?` · zuletzt bearbeitet am ${new Date(r.data.edited_at).toLocaleString("de-DE")}`:""}</p>${body(r,D)}
  ${D.nosig||!r.signature?"":`<p style="margin-top:24px">${D.sig}:<br><img src="${r.signature}" height="70" alt="Unterschrift"><br><small>${esc(r.data.name)} · ${new Date(r.created_at).toLocaleDateString("de-DE")}</small></p>`}
  <div class="f">Unitopia IT-Service · Inh. André Kasper · Tel. 0155 67945706 · Unitopia.itservice@gmx.de</div><script>onload=()=>setTimeout(print,400)<\/script>`);w.document.close()}
-/* ---- Sicher exportieren: Zugangsdaten-Datei (intern) als PDF-Druckansicht ---- */
+/* ---- Sicher exportieren: verschlüsselte Zugangsdaten-Datei als lokale HTML-Datei ---- */
 async function secureExport(id){
- const r=rows.find(x=>x.id===id),d=r?.data,D=r?defOf(r):null;
- if(!r||d.kind!=="zugang_intern"||!d.enc){
-  alert("Sicher exportieren ist nur für die Zugangsdaten-Datei (intern) verfügbar.");
+ const r=rows.find(x=>x.id===id),D=r?defOf(r):null;
+ if(!r||r.data.kind!=="zugang_intern"||!r.data.enc||r.data.secret_exported){
+  alert("Für diesen Eintrag sind keine exportierbaren Zugangsdaten mehr in der Homepage vorhanden.");
   return;
  }
- const pw=prompt("Verschlüsselungs-Passwort eingeben, um die Zugangsdaten-Datei für den PDF-Export freizugeben:");
+ const pw=prompt("Verschlüsselungs-Passwort eingeben. Die Zugangsdaten werden damit geprüft und in eine passwortgeschützte HTML-Datei exportiert:");
  if(!pw)return;
- try{await dec(d.enc,pw)}catch(_){alert("Das Verschlüsselungs-Passwort ist falsch. Es wurde keine PDF erstellt.");return}
+ let secret;
+ try{secret=await dec(r.data.enc,pw)}
+ catch(_){alert("Das Verschlüsselungs-Passwort ist falsch. Es wurde keine Datei erstellt und die Daten bleiben unverändert.");return}
 
- // Die PDF enthält die vollständige Dokumentation und Unterschriften,
- // aber weder die verschlüsselte JSON-Struktur noch die Passwort/PIN-Zeile.
- const fields=D.fields.filter(f=>!["pass","enc","__pw"].includes(f[0])&&f[0]!=="customer_id");
- const row=(label,value)=>value!==undefined&&value!==null&&String(value).trim()!==""
-  ? `<tr><td style="width:34%"><b>${esc(label)}</b></td><td>${esc(value).replace(/\n/g,"<br>")}</td></tr>`:"";
- const table=fields.map(([n,label])=>row(label,d[n])).join("");
- const checks=(d.checks||[]).map(x=>`<p>☑ ${esc(x)}</p>`).join("");
- const customerSig=d.customer_signature
-  ? `<img src="${d.customer_signature}" style="height:72px;max-width:100%" alt="Unterschrift Kunde">`
-  : `<span>—</span>`;
- const contractorSig=r.signature
-  ? `<img src="${r.signature}" style="height:72px;max-width:100%" alt="Unterschrift Auftragnehmer">`
-  : `<span>—</span>`;
- const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Zugangsdaten-Datei (intern) ${esc(r.no)}</title>${CSS}</head><body>
- <img src="${new URL("assets/logo-wortmarke.webp",location.href).href}" height="42" style="float:right" alt="">
- <p style="font-size:10px;color:#555">Unitopia IT-Service · Inh. André Kasper · Hosangweg 2 · 18528 Bergen auf Rügen</p>
- <h2 style="font-size:20px">Zugangsdaten-Datei (intern) ${esc(r.no)}</h2>
- <p><b>VERTRAULICH – nur für die interne Auftragsbearbeitung.</b></p>
- <p>Erstellt am: ${new Date(r.created_at).toLocaleString("de-DE")}</p>
- <table>${table}</table>
- <p><b>Hinweis zur sicheren Speicherung:</b> Die Zugangsdaten sind verschlüsselt gespeichert. Die Zugangsdaten selbst und der verschlüsselte Datensatz werden nicht in diese PDF übernommen.</p>
- <h3>Bestätigungen</h3>${checks}
- <div style="display:flex;gap:40px;margin-top:45px;break-inside:avoid">
-  <div style="width:50%">Unterschrift Kunde<br>${customerSig}</div>
-  <div style="width:50%">Unterschrift Auftragnehmer<br>${contractorSig}</div>
- </div>
- <div class="f">VERTRAULICH · Zugangsdaten nicht in dieser PDF enthalten.</div>
- <script>onload=()=>setTimeout(()=>window.print(),400)<\/script>
- </body></html>`;
- const w=window.open("","_blank");
- if(!w){alert("Bitte Pop-ups erlauben, um die PDF-Druckansicht zu öffnen.");return}
- w.document.open();w.document.write(html);w.document.close();
+ // Only ciphertext is embedded in the downloaded HTML. Credentials never appear as plaintext in its source.
+ const payload=JSON.stringify(r.data.enc).replace(/</g,"\\u003c");
+ const meta={
+  no:r.no, title:D.title, created_at:r.created_at,
+  name:r.data.name||"", ref:r.data.ref||"", what:r.data.what||"",
+  device_no:r.data.device_no||"", checks:r.data.checks||[],
+  signature:r.signature||null
+ };
+ const safeMeta=JSON.stringify(meta).replace(/</g,"\\u003c");
+ const vault=`<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zugangsdaten-Datei (intern) ${esc(r.no)}</title>
+<style>
+body{font:15px Arial,sans-serif;background:#eef3f2;color:#142321;margin:0;padding:24px}
+main{max-width:760px;margin:20px auto;background:#fff;padding:28px;border-radius:12px;box-shadow:0 4px 24px #0001}
+h1{font-size:22px}.warn{color:#9a3412;font-weight:bold}.muted{color:#52615e;font-size:13px}
+label{display:block;margin:14px 0 6px}input{box-sizing:border-box;width:100%;padding:11px;border:1px solid #9aadaa;border-radius:6px}
+button{padding:11px 18px;border:0;border-radius:7px;background:#16bfa9;color:#06201d;font-weight:bold;cursor:pointer;margin-top:12px}
+table{width:100%;border-collapse:collapse;margin:18px 0}td{padding:9px;border-bottom:1px solid #ddd;vertical-align:top}
+.secret{background:#f1f8f6;padding:14px;border-radius:8px;margin-top:18px;overflow-wrap:anywhere}
+.sig{max-height:85px;max-width:100%;display:block;margin-top:8px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<p class="warn">VERTRAULICH – nur für die interne Auftragsbearbeitung.</p>
+<h1>Zugangsdaten-Datei (intern) ${esc(r.no)}</h1>
+<table>
+<tr><td><b>Kunde</b></td><td>${esc(meta.name)}</td></tr>
+<tr><td><b>Auftrags-/Annahmenummer</b></td><td>${esc(meta.ref)}</td></tr>
+<tr><td><b>Gerätenummer</b></td><td>${esc(meta.device_no||"—")}</td></tr>
+<tr><td><b>Verwendungszweck</b></td><td>${esc(meta.what)}</td></tr>
+<tr><td><b>Erstellt</b></td><td>${new Date(r.created_at).toLocaleString("de-DE")}</td></tr>
+</table>
+<h3>Kundenbestätigungen</h3>
+${(meta.checks||[]).map(x=>`<p>☑ ${esc(x)}</p>`).join("")}
+<h3>Unterschrift Kunde / Auftragnehmer</h3>
+${meta.signature?`<img class="sig" src="${meta.signature}" alt="Unterschrift">`:"<p>Keine Unterschrift im Datensatz vorhanden.</p>"}
+<p class="muted">Die Zugangsdaten sind in dieser HTML-Datei AES-GCM-verschlüsselt gespeichert. Sie werden erst nach Eingabe des richtigen Verschlüsselungs-Passworts lokal im Browser entschlüsselt. Das Passwort selbst ist nicht in dieser Datei gespeichert.</p>
+<section id="unlock">
+<label for="pw">Verschlüsselungs-Passwort</label><input id="pw" type="password" autocomplete="off">
+<button id="open">Zugangsdaten entsperren</button><p id="err" class="warn" role="alert"></p>
+</section>
+<section id="secrets" class="secret" hidden>
+<h3>Entschlüsselte Zugangsdaten</h3>
+<p><b>Benutzername / Konto</b><br><span id="username"></span></p>
+<p><b>Passwort / PIN</b><br><span id="password"></span></p>
+<button id="hide" type="button">Zugangsdaten wieder ausblenden</button>
+</section>
+</main>
+<script>
+const encrypted=${payload};
+const encoder=new TextEncoder(),decoder=new TextDecoder();
+function fromB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function derive(pw,salt){
+ const material=await crypto.subtle.importKey("raw",encoder.encode(pw),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["decrypt"]);
+}
+async function decrypt(pw){
+ const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64(encrypted.i)},await derive(pw,fromB64(encrypted.s)),fromB64(encrypted.c));
+ return JSON.parse(decoder.decode(plain));
+}
+document.getElementById("open").onclick=async()=>{
+ const p=document.getElementById("pw").value;
+ try{
+  const v=await decrypt(p);
+  document.getElementById("username").textContent=v.user||"";
+  document.getElementById("password").textContent=v.pass||"";
+  document.getElementById("secrets").hidden=false;
+  document.getElementById("unlock").hidden=true;
+  document.getElementById("pw").value="";
+ }catch(e){document.getElementById("err").textContent="Falsches Passwort oder beschädigte Datei."}
+};
+document.getElementById("hide").onclick=()=>{
+ document.getElementById("username").textContent="";
+ document.getElementById("password").textContent="";
+ document.getElementById("secrets").hidden=true;
+ document.getElementById("unlock").hidden=false;
+};
+window.addEventListener("pagehide",()=>{
+ document.getElementById("username").textContent="";
+ document.getElementById("password").textContent="";
+});
+</script></body></html>`;
+
+ const filename=("Zugangsdaten-intern-"+r.no+".html").replace(/[^\wäöüÄÖÜß.-]/g,"_");
+ const blob=new Blob([vault],{type:"text/html;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+ // Wait for explicit user confirmation before removing the encrypted secret from the server record.
+ const confirmed=confirm("Der Download wurde gestartet. Bitte prüfe, ob die HTML-Datei auf deinem verschlüsselten Datenträger angekommen ist. Nur wenn das erfolgreich war, bestätige mit OK. Danach werden Benutzername und Passwort/PIN aus der Homepage-Datenbank entfernt. Die übrigen Angaben, Bestätigungen und Unterschrift bleiben erhalten.");
+ if(!confirmed)return;
+ const nd={...r.data};
+ delete nd.enc;
+ nd.secret_exported=true;
+ nd.secret_exported_at=new Date().toISOString();
+ const {data,error}=await sb.from("device_intakes").update({data:nd}).eq("id",id).select().single();
+ if(error){alert("Die HTML-Datei wurde heruntergeladen, aber die Zugangsdaten konnten nicht aus der Homepage entfernt werden: "+error.message);return}
+ const idx=rows.findIndex(x=>x.id===id);if(idx>=0)rows[idx]=data;
+ draw();
+ alert("Fertig: Die Zugangsdaten sind jetzt nur noch in deiner heruntergeladenen, verschlüsselten HTML-Datei enthalten. Der Eintrag in der Homepage behält Kunde, Auftrag, Bestätigungen und Unterschrift; die Export-Schaltfläche ist entfernt.");
 }
 /* ---- Datenbankseitiger Änderungsverlauf (ohne Geheimnisse) ---- */
 async function showAudit(){
@@ -200,7 +271,7 @@ document.addEventListener("click",async e=>{if(e.target.closest("[data-close]"))
  const edt=e.target.closest("[data-edit]");if(edt){e.preventDefault();e.stopPropagation();const r=rows.find(x=>x.id===edt.dataset.edit);if(r)form(r.data.kind||"annahme",r);return}
  const ex=e.target.closest("[data-exp]");if(ex){e.preventDefault();e.stopPropagation();secureExport(ex.dataset.exp);return}
  const del=e.target.closest("[data-del]");if(del){e.preventDefault();e.stopPropagation();if(!confirm("Protokoll endgültig löschen? Das kann nicht rückgängig gemacht werden."))return;const {error}=await sb.from("device_intakes").delete().eq("id",del.dataset.del);if(error){alert("Löschen nicht möglich: "+error.message+" (annahme.sql erneut ausführen?)");return}{const pr=rows.find(x=>x.id===del.dataset.del);if(pr&&(pr.data.photos||[]).length)await sb.storage.from("intake-photos").remove(pr.data.photos)}rows=rows.filter(x=>x.id!==del.dataset.del);draw();return}
- const tr=e.target.closest("tr[data-id]");if(tr){const r=rows.find(x=>x.id===tr.dataset.id);if(hasSecret(defOf(r)))alert("Dieses Protokoll enthält verschlüsselte Zugangsdaten. Nutze „Sicher exportieren“.");else print(r)}});
+ const tr=e.target.closest("tr[data-id]");if(tr){const r=rows.find(x=>x.id===tr.dataset.id);if(r?.data.kind==="zugang_intern"&&r.data.secret_exported){print(r);return}if(hasSecret(defOf(r)))alert("Dieses Protokoll enthält verschlüsselte Zugangsdaten. Nutze „Sicher exportieren“.");else print(r)}});
 $("#new").onclick=()=>{const kind=$("#kind").value;if(kind!=="all")form(kind)};$("#q").oninput=draw;$("#kind").onchange=draw;$("#audit").hidden=!isAdmin;$("#audit").onclick=showAudit;
 (async()=>{const m=$("#acc-msg");try{const {data:{session}}=await sb.auth.getSession();if(!session){m.innerHTML='Bitte zuerst im <a href="app.html">Mitarbeiterbereich anmelden</a>.';return}
  const {data:p}=await sb.from("profiles").select("active,role").eq("id",session.user.id).maybeSingle();if(!p?.active){m.textContent="Kein Zugriff.";return}isAdmin=p.role==="admin";meEmail=session.user.email||"";
