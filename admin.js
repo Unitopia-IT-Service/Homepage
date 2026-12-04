@@ -56,11 +56,12 @@
   const canChangeInquiryStatus=owner||perms.includes("inquiries.status.change");
   document.querySelectorAll('#request-list button[data-act="status"]').forEach(x=>x.hidden=!canChangeInquiryStatus);
   document.querySelectorAll('#request-list button[data-act="del"]').forEach(x=>x.hidden=!owner);
-  // Mitarbeiter dürfen Notizen ausschließlich lesen; nur der Inhaber kann neue Notizen erfassen.
+  // Wer Anfragen-Status ändern darf, darf auch interne Notizen schreiben.
+  const canWriteNotes=owner||perms.includes("inquiries.status.change");
   const noteInput=$("#internal-note"),noteSave=$("#save-note");
-  if(noteInput)noteInput.disabled=!owner;
-  if(noteSave)noteSave.hidden=!owner;
-  if(noteInput&&!owner)noteInput.placeholder="Notizen können nur gelesen werden.";
+  if(noteInput)noteInput.disabled=!canWriteNotes;
+  if(noteSave)noteSave.hidden=!canWriteNotes;
+  if(noteInput)noteInput.placeholder=canWriteNotes?"Interne Notiz schreiben …":"Notizen können nur gelesen werden.";
  }
  function openWorkspace(id){
   $("#workspace-home-panel").hidden=true;$("#inquiries-workspace").hidden=id!=="inquiries";$("#teamsite-panel").hidden=id!=="teamsite";$("#employee-panel").hidden=id!=="employees";$("#workspace-home").hidden=false;
@@ -95,7 +96,9 @@
  function detailCell(l,v){return `<div class="detail-cell"><small>${l}</small><p>${esc(v||"—")}</p></div>`;}
  async function openRequest(id){selected=requests.find(r=>r.id===id);if(!selected)return;fresh.delete(id);if(!fresh.size){unseen=0;document.title=baseTitle;}render();$("#detail-name").textContent=selected.company?selected.company+" – "+selected.full_name:selected.full_name;
   $("#detail-body").innerHTML=[detailCell("Status",selected.status),detailCell("Kontakt",selected.email+" · "+selected.phone),detailCell("Kundenart",selected.customer_type),...(selected.company?[detailCell("Firma",selected.company),detailCell("Ansprechpartner",selected.contact_person)]:[]),detailCell("Gerät / Projekt",selected.device_type),detailCell("Anzahl Geräte",selected.device_count?String(selected.device_count):""),detailCell("Wunschtermin",selected.preferred_date?dde(selected.preferred_date):""),detailCell("Anschrift",[selected.street,selected.location].filter(Boolean).join(", ")),detailCell("Leistungen",(selected.services||[]).join(", ")),detailCell("Nachricht",selected.message),detailCell("Eingegangen",fmt(selected.created_at)),detailCell("E-Mail an Team",mailLabel(selected.notify_mail)),detailCell("Bestätigung an Kunde",mailLabel(selected.confirm_mail)+(selected.mail_error?" – "+selected.mail_error:"")),...(selected.status==="Abgelehnt"||selected.reject_reason?[detailCell("Ablehnungsgrund",selected.reject_reason),detailCell("Ablehnungs-E-Mail an Kunde",mailLabel(selected.reject_mail))]:[])].join("");
-  $("#internal-note").value="";await loadNotes();$("#request-dialog").showModal();}
+  const canWriteNotes=currentProfile?.role==="admin"||(Array.isArray(currentProfile?.permissions)&&currentProfile.permissions.includes("inquiries.status.change"));
+  $("#internal-note").value="";$("#internal-note").disabled=!canWriteNotes;$("#save-note").hidden=!canWriteNotes;$("#internal-note").placeholder=canWriteNotes?"Interne Notiz schreiben …":"Notizen können nur gelesen werden.";
+  await loadNotes();$("#request-dialog").showModal();}
  function openStatus(r){statusTarget=r;$("#status-name").textContent=r.full_name;$("#status-current").textContent="Aktueller Status: "+r.status;$("#status-select").innerHTML=statuses.map(s=>`<option ${s===r.status?"selected":""}>${s}</option>`).join("");$("#status-error").textContent="";$("#status-reason").value=r.reject_reason||"";syncReason();$("#status-dialog").showModal();}
  function syncReason(){const on=$("#status-select").value==="Abgelehnt";$("#status-reason-wrap").hidden=!on;$("#status-reason-hint").hidden=!on;}
  $("#status-select").addEventListener("change",syncReason);
