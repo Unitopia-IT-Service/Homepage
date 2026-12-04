@@ -10,6 +10,7 @@ const dde=d=>d?d.split("-").reverse().join("."):"—";
 const num=v=>parseFloat(String(v).replace(",","."))||0;
 const dlg=$("#dlg");
 let R=[],S={helpInfo:true},view="dash",per={y:new Date().getFullYear(),p:"Y"},ed=null,flt={inv:"",q:""},accountingProfile=null,accountingPermissions=[];
+let permissionChannel=null,permissionCheckTimer=null,permissionCheckBusy=false;
 const NAV=[["dash","Dashboard"],["invoice","Rechnungen"],["offer","Angebote"],["customer","Kunden"],["dun","Mahnwesen"],["expense","Eingangsrechnungen"],["orders","Aufträge"],["prot","Protokolle"],["books","Buchhaltung"],["cash","Kassenbuch"],["afa","AfA"],["tax","Steuern"],["reports","Sozialamt / Berichte"],["set","Einstellungen"]];
 const CATS=["Einkauf von Computerhardware","Einkauf von Ersatzteilen","Einkauf von Computerzubehör","Softwarelizenzen","Webhosting","Domains","Serverkosten","Internet und Telefon","Büromaterial","Werbung und Marketing","Betriebskosten","Sonstige betriebliche Ausgaben"];
 const ACC={ // Kontovorschläge – bitte mit Steuerberater prüfen
@@ -113,7 +114,7 @@ const canOpenView=key=>accountingProfile?.role==="admin"||(key==="orders"?(hasAc
 function firstAllowedView(){return NAV.find(([key])=>key!=="orders"&&canOpenView(key))?.[0]|| (canOpenView("orders")?"orders":null);}
 function render(){
  if(!canOpenView(view))view=firstAllowedView();
- if(!view){$("#acc-nav").innerHTML="";$("#view").innerHTML='<div class="acc-help">Für dein Konto sind keine Buchhaltungsbereiche freigegeben. Bitte wende dich an den Inhaber.</div>';return;}
+ if(!view){$("#acc-nav").innerHTML="";$("#view").innerHTML="";return;}
  const visibleNav=NAV.filter(([k])=>canOpenView(k));
  $("#acc-nav").innerHTML=visibleNav.map(([k,t])=>k==="prot"?`<button data-href="annahme.html?from=buchhaltung">${t}</button>`:`<button data-view="${k}" class="${k===view?"on":""}">${t}</button>`).join("");
  const v=$("#view");({dash:vDash,invoice:vDocs,offer:vDocs,customer:vCust,dun:vDun,expense:vExp,orders:vOrders,books:vBooks,cash:vCash,afa:vAfa,tax:vTax,reports:vReports,set:vSet})[view](v);
@@ -450,10 +451,32 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-act]
   const {data:p,error:profileError}=await sb.from("profiles").select("role,permissions,active").eq("id",session.user.id).single();
   if(profileError||!p?.active){m.textContent="Dein Benutzerprofil konnte nicht geprüft werden. Bitte wende dich an den Inhaber.";return}
   accountingProfile=p;accountingPermissions=Array.isArray(p.permissions)?p.permissions:[];
-  const hasAnyAccounting=p.role==="admin"||accountingPermissions.some(x=>typeof x==="string"&&x.startsWith("acc."));
+  const hasAnyAccounting=p.role==="admin"||accountingPermissions.includes("acc.access");
   if(!hasAnyAccounting){m.textContent="Für dein Konto ist kein Zugriff auf Buchhaltung und Rechnungen freigegeben. Bitte wende dich an den Inhaber.";return}
+  const hasDetailedAccess=p.role==="admin"||accountingPermissions.some(x=>typeof x==="string"&&x.startsWith("acc.")&&x!=="acc.access");
   view=firstAllowedView();
-  await load();m.hidden=true;$("#acc-app").hidden=false;render();
+  if(hasDetailedAccess)await load();
+  m.hidden=true;$("#acc-app").hidden=false;render();
+  const refreshPermissions=async()=>{
+   if(permissionCheckBusy)return;permissionCheckBusy=true;
+   try{
+    const {data:latest,error}=await sb.from("profiles").select("role,permissions,active").eq("id",session.user.id).single();
+    if(error||!latest?.active||!(latest.role==="admin"||(Array.isArray(latest.permissions)&&latest.permissions.includes("acc.access")))){location.replace("admin.html");return;}
+    const oldKeys=accountingPermissions.join("|");
+    accountingProfile=latest;accountingPermissions=Array.isArray(latest.permissions)?latest.permissions:[];
+    if(oldKeys!==accountingPermissions.join("|")){
+     if(!canOpenView(view)){const next=firstAllowedView();if(!next){location.replace("admin.html");return;}view=next;}
+     render();
+    }
+   }catch(err){console.warn("Berechtigungen konnten nicht geprüft werden:",err)}
+   finally{permissionCheckBusy=false;}
+  };
+  permissionChannel=sb.channel("unitopia-accounting-permissions")
+   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:`id=eq.${session.user.id}`},refreshPermissions)
+   .subscribe();
+  permissionCheckTimer=setInterval(()=>{if(!document.hidden)refreshPermissions()},15000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshPermissions()});
+  window.addEventListener("pageshow",refreshPermissions);
   // Live-Aktualisierung: neue/geänderte Buchhaltungsdatensätze ohne manuelles Neuladen anzeigen.
   const refreshRecords=async()=>{try{await load();if(!document.hidden)render()}catch(err){console.warn("Buchhaltung konnte nicht aktualisiert werden:",err)}};
   sb.channel("acc-records-live").on("postgres_changes",{event:"*",schema:"public",table:"acc_records"},refreshRecords).subscribe();

@@ -3,11 +3,12 @@
  if(!window.supabase||!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes("DEIN-PROJEKT")){$("#login-error").textContent="Supabase ist noch nicht konfiguriert.";return;}
  const sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
  let currentUser=null,requests=[],selected=null,statusTarget=null,team=[],editingMember=null,currentProfile=null;
+  let profileChannel=null,profileCheckTimer=null,profileRefreshBusy=false,profileSignature="";
  const statuses=["Neu","In Bearbeitung","Abgeschlossen","Abgelehnt"];
  const JOBS=["Inhaber","Mitarbeiter","Techniker","Webentwickler","Support"];
  const PERMISSION_GROUPS={
   "Anfragen":[["inquiries.view","Anfragen ansehen"],["inquiries.status.change","Anfragen – Status ändern"]],
-  "Buchhaltung – Bereiche":[["acc.dashboard","Dashboard"],["acc.invoices.view","Rechnungen ansehen"],["acc.offers.view","Angebote ansehen"],["acc.customers.view","Kunden ansehen"],["acc.dunning.view","Mahnwesen ansehen"],["acc.incoming.view","Eingangsrechnungen ansehen"],["acc.protocols.view","Protokolle ansehen"],["acc.bookkeeping.view","Buchhaltung ansehen"],["acc.cash.view","Kassenbuch ansehen"],["acc.afa.view","AfA ansehen"],["acc.tax.view","Steuern ansehen"],["acc.settings.view","Einstellungen ansehen"]],
+  "Buchhaltung – Bereiche":[["acc.access","Buchhaltungs- und Rechnungszugriff"],["acc.dashboard","Dashboard"],["acc.invoices.view","Rechnungen ansehen"],["acc.offers.view","Angebote ansehen"],["acc.customers.view","Kunden ansehen"],["acc.dunning.view","Mahnwesen ansehen"],["acc.incoming.view","Eingangsrechnungen ansehen"],["acc.protocols.view","Protokolle ansehen"],["acc.bookkeeping.view","Buchhaltung ansehen"],["acc.cash.view","Kassenbuch ansehen"],["acc.afa.view","AfA ansehen"],["acc.tax.view","Steuern ansehen"],["acc.settings.view","Einstellungen ansehen"]],
   "Buchhaltung – Funktionen":[["acc.invoices.create","Rechnungen erstellen"],["acc.invoices.edit","Rechnungen bearbeiten (nicht stornieren)"],["acc.offers.create","Angebote erstellen"],["acc.offers.edit","Angebote bearbeiten"],["acc.customers.create","Kunden anlegen"],["acc.customers.edit","Kunden bearbeiten"],["acc.dunning.create","Mahnungen erstellen"],["acc.incoming.create","Eingangsrechnungen anlegen"],["acc.incoming.edit","Eingangsrechnungen bearbeiten"],["acc.protocols.create","Protokolle erstellen"],["acc.protocols.edit","Protokolle bearbeiten"],["acc.bookkeeping.manual","Manuelle Buchungen erfassen"],["acc.cash.create","Kassenbuch-Buchungen erfassen"],["acc.afa.edit","AfA-Einträge anlegen und bearbeiten"],["acc.tax.export","Steuerdaten exportieren"],["acc.settings.edit","Einstellungen bearbeiten"]],
   "Weitere Bereiche":[["team.view","Teamanzeigen verwalten"]]
  };
@@ -16,9 +17,17 @@
   const host=$("#"+prefix+"-permissions"),wrap=$("#"+prefix+"-permissions-wrap");if(!host||!wrap)return;wrap.hidden=true;
   const groupHtml=(group,items)=>`<div class="permission-group"><strong>${esc(group)}</strong>${items.map(([key,label])=>`<label><input type="checkbox" value="${key}" ${selected.includes(key)?"checked":""}> <span>${esc(label)}</span></label>`).join("")}</div>`;
   const inquiry=groupHtml("Anfragen",PERMISSION_GROUPS["Anfragen"]);
-  const accounting=["Buchhaltung – Bereiche","Buchhaltung – Funktionen"].map(group=>groupHtml(group,PERMISSION_GROUPS[group])).join("");
+  const accounting=["Buchhaltung – Bereiche","Buchhaltung – Funktionen"].map(group=>{
+   const items=PERMISSION_GROUPS[group];
+   if(group==="Buchhaltung – Bereiche"){
+    const access=items.filter(([key])=>key==="acc.access");
+    const rest=items.filter(([key])=>key!=="acc.access");
+    return `<div class="permission-access-grant">${groupHtml("Zugang zur Buchhaltungsseite",access)}</div>`+groupHtml(group,rest);
+   }
+   return groupHtml(group,items);
+  }).join("");
   const other=groupHtml("Weitere Bereiche",PERMISSION_GROUPS["Weitere Bereiche"]);
-  host.innerHTML=inquiry+`<section class="permission-accordion"><button type="button" class="permission-accordion-toggle" aria-expanded="false"><span>Buchhaltung und Rechnung Zugriff</span><span class="permission-accordion-chevron">＋</span></button><div class="permission-accordion-content" hidden><div class="permission-grid permission-accounting-grid">${accounting}</div></div></section>`+other;
+  host.innerHTML=inquiry+`<section class="permission-accordion"><button type="button" class="permission-accordion-toggle" aria-expanded="false"><span>Buchhaltung und Rechnung</span><span class="permission-accordion-chevron">＋</span></button><div class="permission-accordion-content" hidden><div class="permission-grid permission-accounting-grid">${accounting}</div></div></section>`+other;
   const toggle=host.querySelector(".permission-accordion-toggle"),content=host.querySelector(".permission-accordion-content");
   toggle.addEventListener("click",()=>{const open=toggle.getAttribute("aria-expanded")!=="true";toggle.setAttribute("aria-expanded",String(open));content.hidden=!open;toggle.querySelector(".permission-accordion-chevron").textContent=open?"−":"＋";});
 }
@@ -47,7 +56,7 @@
   const perms=Array.isArray(profile.permissions)?profile.permissions:[];
   const canSeeRequests=owner||technician||perms.includes("inquiries.view");
   const canManageTeamSite=owner||perms.includes("team.view");
-  const canAccounting=owner||perms.some(x=>x.startsWith("acc."));
+  const canAccounting=owner||perms.includes("acc.access");
   const canManageEmployees=owner;
   const cards=[];
   if(canSeeRequests)cards.push({id:"inquiries",title:"Anfragen",description:"Kundenanfragen ansehen" ,icon:"✉"});
@@ -72,6 +81,28 @@
   if(noteSave)noteSave.hidden=!canWriteNotes;
   if(noteInput)noteInput.placeholder=canWriteNotes?"Interne Notiz schreiben …":"Notizen können nur gelesen werden.";
  }
+ async function refreshOwnProfile(){
+  if(!currentUser||profileRefreshBusy)return;
+  profileRefreshBusy=true;
+  try{
+   const {data,error}=await sb.from("profiles").select("role,job_title,permissions,active").eq("id",currentUser.id).single();
+   if(error||!data?.active){await sb.auth.signOut();location.href=location.pathname;return;}
+   const signature=JSON.stringify({role:data.role,active:data.active,permissions:data.permissions||[]});
+   if(signature!==profileSignature){profileSignature=signature;await enter(currentUser);}
+  }catch(e){console.warn("Berechtigungen konnten nicht live geprüft werden:",e)}
+  finally{profileRefreshBusy=false;}
+ }
+ function watchOwnProfile(userId){
+  if(!profileChannel){
+   profileChannel=sb.channel("unitopia-own-profile-permissions")
+    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:`id=eq.${userId}`},refreshOwnProfile)
+    .subscribe();
+  }
+  if(!profileCheckTimer)profileCheckTimer=setInterval(()=>{if(!document.hidden)refreshOwnProfile()},15000);
+ }
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshOwnProfile()});
+ window.addEventListener("pageshow",refreshOwnProfile);
+
  function openWorkspace(id){
   $("#workspace-home-panel").hidden=true;$("#inquiries-workspace").hidden=id!=="inquiries";$("#teamsite-panel").hidden=id!=="teamsite";$("#employee-panel").hidden=id!=="employees";$("#workspace-home").hidden=false;
   const titles={inquiries:"Anfragen",teamsite:"Unser Team",employees:"Teamzugang"};$("#workspace-heading").innerHTML=esc(titles[id]||"Mein Arbeitsbereich")+"<span>.</span>";

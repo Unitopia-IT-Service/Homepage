@@ -218,3 +218,9 @@
 .permission-accordion-content{padding:14px}
 .permission-accounting-grid{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media(max-width:700px){.permission-accounting-grid{grid-template-columns:1fr}.permission-accordion-content{padding:10px}}
+
+/* Eigenständige Freigabe zum Öffnen der Buchhaltungsseite */
+.permission-access-grant{grid-column:1/-1;margin:0 0 12px}
+.permission-access-grant .permission-group{border-color:rgba(45,212,191,.48);background:rgba(45,212,191,.075)}
+.permission-access-grant .permission-group>strong{color:#63dfc5}
+.permission-access-grant label{font-weight:650}
