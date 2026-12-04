@@ -6,7 +6,7 @@
  const statuses=["Neu","In Bearbeitung","Abgeschlossen","Abgelehnt"];
  const JOBS=["Inhaber","Mitarbeiter","Techniker","Webentwickler","Support"];
  const PERMISSION_GROUPS={
-  "Anfragen":[["inquiries.view","Anfragen ansehen"],["inquiries.manage","Anfragen bearbeiten und Status ändern"]],
+  "Anfragen":[["inquiries.view","Anfragen ansehen"],["inquiries.status.change","Anfragen – Status ändern"]],
   "Buchhaltung – Bereiche":[["acc.dashboard","Dashboard"],["acc.invoices.view","Rechnungen ansehen"],["acc.offers.view","Angebote ansehen"],["acc.customers.view","Kunden ansehen"],["acc.dunning.view","Mahnwesen ansehen"],["acc.incoming.view","Eingangsrechnungen ansehen"],["acc.protocols.view","Protokolle ansehen"],["acc.bookkeeping.view","Buchhaltung ansehen"],["acc.cash.view","Kassenbuch ansehen"],["acc.afa.view","AfA ansehen"],["acc.tax.view","Steuern ansehen"],["acc.settings.view","Einstellungen ansehen"]],
   "Buchhaltung – Funktionen":[["acc.invoices.create","Rechnungen erstellen"],["acc.invoices.edit","Rechnungen bearbeiten (nicht stornieren)"],["acc.offers.create","Angebote erstellen"],["acc.offers.edit","Angebote bearbeiten"],["acc.customers.create","Kunden anlegen"],["acc.customers.edit","Kunden bearbeiten"],["acc.dunning.create","Mahnungen erstellen"],["acc.incoming.create","Eingangsrechnungen anlegen"],["acc.incoming.edit","Eingangsrechnungen bearbeiten"],["acc.protocols.create","Protokolle erstellen"],["acc.protocols.edit","Protokolle bearbeiten"],["acc.bookkeeping.manual","Manuelle Buchungen erfassen"],["acc.cash.create","Kassenbuch-Buchungen erfassen"],["acc.afa.edit","AfA-Einträge anlegen und bearbeiten"],["acc.tax.export","Steuerdaten exportieren"],["acc.settings.edit","Einstellungen bearbeiten"]],
   "Weitere Bereiche":[["team.view","Teamanzeigen verwalten"]]
@@ -53,7 +53,14 @@
   if(canSeeRequests){await loadRequests();startLive();updateNotifyUI();}
   if(canManageTeamSite)await loadTeamSite();
   if(canManageEmployees)await loadTeam();
-  if(!owner&&!technician&&!perms.includes("inquiries.manage")){document.querySelectorAll('#request-list button[data-act="status"],#request-list button[data-act="del"]').forEach(x=>x.hidden=true);}
+  const canChangeInquiryStatus=owner||perms.includes("inquiries.status.change");
+  document.querySelectorAll('#request-list button[data-act="status"]').forEach(x=>x.hidden=!canChangeInquiryStatus);
+  document.querySelectorAll('#request-list button[data-act="del"]').forEach(x=>x.hidden=!owner);
+  // Mitarbeiter dürfen Notizen ausschließlich lesen; nur der Inhaber kann neue Notizen erfassen.
+  const noteInput=$("#internal-note"),noteSave=$("#save-note");
+  if(noteInput)noteInput.disabled=!owner;
+  if(noteSave)noteSave.hidden=!owner;
+  if(noteInput&&!owner)noteInput.placeholder="Notizen können nur gelesen werden.";
  }
  function openWorkspace(id){
   $("#workspace-home-panel").hidden=true;$("#inquiries-workspace").hidden=id!=="inquiries";$("#teamsite-panel").hidden=id!=="teamsite";$("#employee-panel").hidden=id!=="employees";$("#workspace-home").hidden=false;
@@ -75,11 +82,16 @@
  async function loadRequests(){const {data,error}=await sb.from("inquiries").select("*").eq("email_verified",true).order("created_at",{ascending:false});if(error){$("#dashboard-error").textContent="Anfragen konnten nicht geladen werden. Prüfe Benutzerrolle und Datenbankrichtlinien.";return;}requests=data||[];$("#dashboard-error").textContent="";detectNew();render();}
  function render(){const q=$("#search").value.toLowerCase(),st=$("#status-filter").value;
   const list=requests.filter(r=>(!st||r.status===st)&&[r.full_name,r.email,r.location,r.device_type,r.customer_type].join(" ").toLowerCase().includes(q));
-  $("#request-list").innerHTML=list.length?list.map(r=>`<article class="request-row req-row${fresh.has(r.id)?" fresh":""}" data-id="${r.id}"><div><h3>${esc(r.full_name)}${fresh.has(r.id)?' <span class="new-tag">NEU</span>':""}</h3><p>${esc((r.services||[]).join(", "))} · ${esc(r.device_type||"")}${r.location?" · "+esc(r.location):""}${mailWarn(r)}</p></div><span class="status status-${r.status.toLowerCase().replaceAll(" ","-")}">${esc(r.status)}</span><time>${fmt(r.created_at)}</time><div class="row-actions"><button class="button button-ghost" data-act="status">Status ändern</button><button class="button button-ghost btn-danger" data-act="del">Löschen</button></div></article>`).join(""):'<p class="form-hint">Keine passenden Anfragen gefunden.</p>';}
+  const owner=currentProfile?.role==="admin",canStatus=owner||(Array.isArray(currentProfile?.permissions)&&currentProfile.permissions.includes("inquiries.status.change"));
+  $("#request-list").innerHTML=list.length?list.map(r=>`<article class="request-row req-row${fresh.has(r.id)?" fresh":""}" data-id="${r.id}"><div><h3>${esc(r.full_name)}${fresh.has(r.id)?' <span class="new-tag">NEU</span>':""}</h3><p>${esc((r.services||[]).join(", "))} · ${esc(r.device_type||"")}${r.location?" · "+esc(r.location):""}${mailWarn(r)}</p></div><span class="status status-${r.status.toLowerCase().replaceAll(" ","-")}">${esc(r.status)}</span><time>${fmt(r.created_at)}</time><div class="row-actions">${canStatus?'<button class="button button-ghost" data-act="status">Status ändern</button>':''}${owner?'<button class="button button-ghost btn-danger" data-act="del">Löschen</button>':''}</div></article>`).join(""):'<p class="form-hint">Keine passenden Anfragen gefunden.</p>';}
  $("#request-list").addEventListener("click",ev=>{const row=ev.target.closest(".request-row");if(!row)return;const btn=ev.target.closest("button[data-act]");
   if(!btn)return openRequest(row.dataset.id);
   const r=requests.find(x=>x.id===row.dataset.id);if(!r)return;
-  if(btn.dataset.act==="status")openStatus(r);else deleteRequest(r);});
+  if(btn.dataset.act==="status"){
+   const owner=currentProfile?.role==="admin",allowed=owner||(Array.isArray(currentProfile?.permissions)&&currentProfile.permissions.includes("inquiries.status.change"));
+   if(!allowed){alert("Für Statusänderungen hast du keine Freigabe.");return;}
+   openStatus(r);
+  }else if(currentProfile?.role==="admin")deleteRequest(r);});
  function detailCell(l,v){return `<div class="detail-cell"><small>${l}</small><p>${esc(v||"—")}</p></div>`;}
  async function openRequest(id){selected=requests.find(r=>r.id===id);if(!selected)return;fresh.delete(id);if(!fresh.size){unseen=0;document.title=baseTitle;}render();$("#detail-name").textContent=selected.company?selected.company+" – "+selected.full_name:selected.full_name;
   $("#detail-body").innerHTML=[detailCell("Status",selected.status),detailCell("Kontakt",selected.email+" · "+selected.phone),detailCell("Kundenart",selected.customer_type),...(selected.company?[detailCell("Firma",selected.company),detailCell("Ansprechpartner",selected.contact_person)]:[]),detailCell("Gerät / Projekt",selected.device_type),detailCell("Anzahl Geräte",selected.device_count?String(selected.device_count):""),detailCell("Wunschtermin",selected.preferred_date?dde(selected.preferred_date):""),detailCell("Anschrift",[selected.street,selected.location].filter(Boolean).join(", ")),detailCell("Leistungen",(selected.services||[]).join(", ")),detailCell("Nachricht",selected.message),detailCell("Eingegangen",fmt(selected.created_at)),detailCell("E-Mail an Team",mailLabel(selected.notify_mail)),detailCell("Bestätigung an Kunde",mailLabel(selected.confirm_mail)+(selected.mail_error?" – "+selected.mail_error:"")),...(selected.status==="Abgelehnt"||selected.reject_reason?[detailCell("Ablehnungsgrund",selected.reject_reason),detailCell("Ablehnungs-E-Mail an Kunde",mailLabel(selected.reject_mail))]:[])].join("");
