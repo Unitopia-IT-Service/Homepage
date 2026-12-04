@@ -31,30 +31,36 @@
  }
  async function enter(user){
   currentUser=user;$("#login-panel").hidden=true;$("#dashboard").hidden=false;$("#user-label").textContent=user.email;
-  await loadRequests();startLive();updateNotifyUI();loadTeamSite();
   const {data:profile}=await sb.from("profiles").select("role,job_title,permissions,active").eq("id",user.id).single();currentProfile=profile;
   if(!profile?.active){await sb.auth.signOut();location.reload();return;}
   const owner=profile.role==="admin";
   const technician=profile.role==="technician";
   const perms=Array.isArray(profile.permissions)?profile.permissions:[];
   const canSeeRequests=owner||technician||perms.includes("inquiries.view");
-  $("#dashboard").hidden=false;
-  const noAccessIds=["notify-bar",".dashboard-controls","#request-list","#dashboard-error","#dashboard-info","#teamsite-panel","#employee-panel"];
+  const canManageTeamSite=owner||perms.includes("team.view");
+  const canAccounting=owner||perms.some(x=>x.startsWith("acc."));
+  const canManageEmployees=owner;
+  const cards=[];
+  if(canSeeRequests)cards.push({id:"inquiries",title:"Anfragen",description:"Kundenanfragen ansehen" ,icon:"✉"});
+  if(canAccounting)cards.push({id:"accounting",title:"Buchhaltung & Rechnungen",description:"Freigegebene Buchhaltungsfunktionen öffnen",icon:"€",href:"buchhaltung.html"});
+  if(canManageTeamSite)cards.push({id:"teamsite",title:"Unser Team",description:"Teamdarstellung auf der öffentlichen Website verwalten",icon:"✦"});
+  if(canManageEmployees)cards.push({id:"employees",title:"Teamzugang",description:"Mitarbeiter einladen und Berechtigungen verwalten",icon:"♙"});
+  $("#workspace-cards").innerHTML=cards.map(c=>c.href?`<a class="workspace-card" href="${c.href}"><span class="workspace-card-icon">${c.icon}</span><span class="workspace-card-copy"><strong>${esc(c.title)}</strong><small>${esc(c.description)}</small></span><span class="workspace-card-arrow">↗</span></a>`:`<button type="button" class="workspace-card" data-workspace="${c.id}"><span class="workspace-card-icon">${c.icon}</span><span class="workspace-card-copy"><strong>${esc(c.title)}</strong><small>${esc(c.description)}</small></span><span class="workspace-card-arrow">→</span></button>`).join("");
+  $("#workspace-home-panel").hidden=false;$("#inquiries-workspace").hidden=true;$("#teamsite-panel").hidden=true;$("#employee-panel").hidden=true;$("#workspace-home").hidden=true;
   let noAccessNotice=$("#no-access-notice");
-  if(!noAccessNotice){
-    noAccessNotice=document.createElement("section");
-    noAccessNotice.id="no-access-notice";
-    noAccessNotice.className="no-access-notice";
-    noAccessNotice.innerHTML='<div class="section-kicker">UNITOPIA / MITARBEITERBEREICH</div><h2>Willkommen.</h2><p>Für dein Konto sind derzeit keine internen Bereiche freigegeben. Du kannst dich jederzeit oben rechts abmelden oder dich an den Inhaber wenden.</p>';
-    $("#dashboard .dashboard-top").insertAdjacentElement("afterend",noAccessNotice);
-  }
-  noAccessNotice.hidden=canSeeRequests;
-  noAccessIds.forEach(sel=>{const el=document.querySelector(sel);if(el)el.hidden=!canSeeRequests;});
-  if(!canSeeRequests)return;
-  if(owner){$("#employee-panel").hidden=false;await loadTeam();}
-  const canAccounting=owner||perms.some(x=>x.startsWith("acc."));$("#acc-link").hidden=!canAccounting;
+  if(!noAccessNotice){noAccessNotice=document.createElement("section");noAccessNotice.id="no-access-notice";noAccessNotice.className="no-access-notice";noAccessNotice.innerHTML='<h2>Willkommen.</h2><p>Für dein Konto sind derzeit keine internen Bereiche freigegeben. Du kannst dich oben jederzeit abmelden oder dich an den Inhaber wenden.</p>';$("#workspace-home-panel").append(noAccessNotice);}
+  noAccessNotice.hidden=cards.length>0;
+  if(canSeeRequests){await loadRequests();startLive();updateNotifyUI();}
+  if(canManageTeamSite)await loadTeamSite();
+  if(canManageEmployees)await loadTeam();
   if(!owner&&!technician&&!perms.includes("inquiries.manage")){document.querySelectorAll('#request-list button[data-act="status"],#request-list button[data-act="del"]').forEach(x=>x.hidden=true);}
  }
+ function openWorkspace(id){
+  $("#workspace-home-panel").hidden=true;$("#inquiries-workspace").hidden=id!=="inquiries";$("#teamsite-panel").hidden=id!=="teamsite";$("#employee-panel").hidden=id!=="employees";$("#workspace-home").hidden=false;
+  const titles={inquiries:"Anfragen",teamsite:"Unser Team",employees:"Teamzugang"};$("#workspace-heading").innerHTML=esc(titles[id]||"Mein Arbeitsbereich")+"<span>.</span>";
+ }
+ $("#workspace-cards").addEventListener("click",e=>{const card=e.target.closest("[data-workspace]");if(card)openWorkspace(card.dataset.workspace);});
+ $("#workspace-home").addEventListener("click",()=>{$("#workspace-home-panel").hidden=false;$("#inquiries-workspace").hidden=true;$("#teamsite-panel").hidden=true;$("#employee-panel").hidden=true;$("#workspace-home").hidden=true;$("#workspace-heading").textContent="Mein Arbeitsbereich.";});
  $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const {data,error}=await sb.auth.signInWithPassword({email:f.get("email"),password:f.get("password")});if(error){$("#login-error").textContent="Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen.";return;}$("#login-error").textContent="";await enter(data.user);});
  $("#password-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),a=f.get("password"),b=f.get("password2"),err=$("#password-error");
   if(String(a).length<10){err.textContent="Das Passwort braucht mindestens 10 Zeichen.";return;}
