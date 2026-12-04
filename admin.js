@@ -12,7 +12,16 @@
   "Weitere Bereiche":[["team.view","Teamanzeigen verwalten"]]
  };
  const defaultPermsFor=job=>job==="Techniker"?["inquiries.view","team.view"]:[];
- function renderPermissionEditor(prefix,selected=[]){const host=$("#"+prefix+"-permissions"),wrap=$("#"+prefix+"-permissions-wrap");if(!host||!wrap)return;wrap.hidden=true;host.innerHTML=Object.entries(PERMISSION_GROUPS).map(([group,items])=>`<div class="permission-group"><strong>${esc(group)}</strong>${items.map(([key,label])=>`<label><input type="checkbox" value="${key}" ${selected.includes(key)?"checked":""}> <span>${esc(label)}</span></label>`).join("")}</div>`).join("");}
+ function renderPermissionEditor(prefix,selected=[]){
+  const host=$("#"+prefix+"-permissions"),wrap=$("#"+prefix+"-permissions-wrap");if(!host||!wrap)return;wrap.hidden=true;
+  const groupHtml=(group,items)=>`<div class="permission-group"><strong>${esc(group)}</strong>${items.map(([key,label])=>`<label><input type="checkbox" value="${key}" ${selected.includes(key)?"checked":""}> <span>${esc(label)}</span></label>`).join("")}</div>`;
+  const inquiry=groupHtml("Anfragen",PERMISSION_GROUPS["Anfragen"]);
+  const accounting=["Buchhaltung – Bereiche","Buchhaltung – Funktionen"].map(group=>groupHtml(group,PERMISSION_GROUPS[group])).join("");
+  const other=groupHtml("Weitere Bereiche",PERMISSION_GROUPS["Weitere Bereiche"]);
+  host.innerHTML=inquiry+`<section class="permission-accordion"><button type="button" class="permission-accordion-toggle" aria-expanded="false"><span>Buchhaltung und Rechnung Zugriff</span><span class="permission-accordion-chevron">＋</span></button><div class="permission-accordion-content" hidden><div class="permission-grid permission-accounting-grid">${accounting}</div></div></section>`+other;
+  const toggle=host.querySelector(".permission-accordion-toggle"),content=host.querySelector(".permission-accordion-content");
+  toggle.addEventListener("click",()=>{const open=toggle.getAttribute("aria-expanded")!=="true";toggle.setAttribute("aria-expanded",String(open));content.hidden=!open;toggle.querySelector(".permission-accordion-chevron").textContent=open?"−":"＋";});
+}
  function readPermissions(prefix){return [...$("#"+prefix+"-permissions").querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value)}
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=s=>s?new Date(s).toLocaleString("de-DE"):"—";

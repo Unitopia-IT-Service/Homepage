@@ -198,3 +198,23 @@
     padding:10px 14px!important;
   }
 }
+
+/* Aufklappbarer Oberreiter für Buchhaltung und Rechnungen */
+.permission-accordion{grid-column:1/-1;min-width:0;border:1px solid rgba(85,214,189,.25);border-radius:16px;background:rgba(3,20,19,.34);overflow:hidden}
+.permission-accordion-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 18px;border:0;background:linear-gradient(100deg,rgba(45,212,191,.13),rgba(74,222,128,.07));color:#eaf8f3;text-align:left;font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer}
+.permission-accordion-toggle:hover{background:rgba(45,212,191,.17)}
+.permission-accordion-toggle[aria-expanded=true]{border-bottom:1px solid rgba(85,214,189,.2)}
+.permission-accordion-chevron{color:#63dfc5;font-size:1.35rem;line-height:1}
+.permission-accordion-content{padding:14px}
+.permission-accounting-grid{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:700px){.permission-accounting-grid{grid-template-columns:1fr}.permission-accordion-content{padding:10px}}
+
+/* Aufklappbarer Oberreiter für Buchhaltung und Rechnungen */
+.permission-accordion{grid-column:1/-1;min-width:0;border:1px solid rgba(85,214,189,.25);border-radius:16px;background:rgba(3,20,19,.34);overflow:hidden}
+.permission-accordion-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 18px;border:0;background:linear-gradient(100deg,rgba(45,212,191,.13),rgba(74,222,128,.07));color:#eaf8f3;text-align:left;font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer}
+.permission-accordion-toggle:hover{background:rgba(45,212,191,.17)}
+.permission-accordion-toggle[aria-expanded=true]{border-bottom:1px solid rgba(85,214,189,.2)}
+.permission-accordion-chevron{color:#63dfc5;font-size:1.35rem;line-height:1}
+.permission-accordion-content{padding:14px}
+.permission-accounting-grid{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:700px){.permission-accounting-grid{grid-template-columns:1fr}.permission-accordion-content{padding:10px}}

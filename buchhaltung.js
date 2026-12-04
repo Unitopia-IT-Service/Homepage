@@ -9,7 +9,7 @@ const addDays=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);retu
 const dde=d=>d?d.split("-").reverse().join("."):"—";
 const num=v=>parseFloat(String(v).replace(",","."))||0;
 const dlg=$("#dlg");
-let R=[],S={helpInfo:true},view="dash",per={y:new Date().getFullYear(),p:"Y"},ed=null,flt={inv:"",q:""};
+let R=[],S={helpInfo:true},view="dash",per={y:new Date().getFullYear(),p:"Y"},ed=null,flt={inv:"",q:""},accountingProfile=null,accountingPermissions=[];
 const NAV=[["dash","Dashboard"],["invoice","Rechnungen"],["offer","Angebote"],["customer","Kunden"],["dun","Mahnwesen"],["expense","Eingangsrechnungen"],["orders","Aufträge"],["prot","Protokolle"],["books","Buchhaltung"],["cash","Kassenbuch"],["afa","AfA"],["tax","Steuern"],["reports","Sozialamt / Berichte"],["set","Einstellungen"]];
 const CATS=["Einkauf von Computerhardware","Einkauf von Ersatzteilen","Einkauf von Computerzubehör","Softwarelizenzen","Webhosting","Domains","Serverkosten","Internet und Telefon","Büromaterial","Werbung und Marketing","Betriebskosten","Sonstige betriebliche Ausgaben"];
 const ACC={ // Kontovorschläge – bitte mit Steuerberater prüfen
@@ -107,9 +107,18 @@ const helpBox=(html,cls="acc-help")=>S.helpInfo===false?"":`<div class="hint ${c
 function perSel(){const y=new Date().getFullYear();return `<div class="acc-bar"><select id="py">${[y-2,y-1,y,y+1].map(v=>`<option ${v===per.y?"selected":""}>${v}</option>`).join("")}</select><select id="pp">${[["Y","Ganzes Jahr"],["Q1","Quartal 1"],["Q2","Quartal 2"],["Q3","Quartal 3"],["Q4","Quartal 4"],...Array.from({length:12},(_,i)=>["M"+(i+1),new Date(2000,i).toLocaleString("de-DE",{month:"long"})])].map(([k,t])=>`<option value="${k}" ${k===per.p?"selected":""}>${t}</option>`).join("")}</select></div>`}
 
 /* ---------- Ansichten ---------- */
-function render(){$("#acc-nav").innerHTML=NAV.map(([k,t])=>k==="prot"?`<button data-href="annahme.html?from=buchhaltung">${t}</button>`:`<button data-view="${k}" class="${k===view?"on":""}">${t}</button>`).join("");
+const NAV_PERMISSION={dash:"acc.dashboard",invoice:"acc.invoices.view",offer:"acc.offers.view",customer:"acc.customers.view",dun:"acc.dunning.view",expense:"acc.incoming.view",prot:"acc.protocols.view",books:"acc.bookkeeping.view",cash:"acc.cash.view",afa:"acc.afa.view",tax:"acc.tax.view",reports:"acc.bookkeeping.view",set:"acc.settings.view"};
+const hasAccPermission=key=>accountingProfile?.role==="admin"||accountingPermissions.includes(key);
+const canOpenView=key=>accountingProfile?.role==="admin"||(key==="orders"?(hasAccPermission("acc.invoices.view")||hasAccPermission("acc.offers.view")):!!NAV_PERMISSION[key]&&hasAccPermission(NAV_PERMISSION[key]));
+function firstAllowedView(){return NAV.find(([key])=>key!=="orders"&&canOpenView(key))?.[0]|| (canOpenView("orders")?"orders":null);}
+function render(){
+ if(!canOpenView(view))view=firstAllowedView();
+ if(!view){$("#acc-nav").innerHTML="";$("#view").innerHTML='<div class="acc-help">Für dein Konto sind keine Buchhaltungsbereiche freigegeben. Bitte wende dich an den Inhaber.</div>';return;}
+ const visibleNav=NAV.filter(([k])=>canOpenView(k));
+ $("#acc-nav").innerHTML=visibleNav.map(([k,t])=>k==="prot"?`<button data-href="annahme.html?from=buchhaltung">${t}</button>`:`<button data-view="${k}" class="${k===view?"on":""}">${t}</button>`).join("");
  const v=$("#view");({dash:vDash,invoice:vDocs,offer:vDocs,customer:vCust,dun:vDun,expense:vExp,orders:vOrders,books:vBooks,cash:vCash,afa:vAfa,tax:vTax,reports:vReports,set:vSet})[view](v);
- const py=$("#py");if(py){py.onchange=()=>{per.y=+py.value;render()};$("#pp").onchange=e=>{per.p=e.target.value;render()}}}
+ const py=$("#py");if(py){py.onchange=()=>{per.y=+py.value;render()};$("#pp").onchange=e=>{per.p=e.target.value;render()}}
+}
 
 function vDash(v){const y=new Date().getFullYear(),m=new Date().getMonth()+1,pad=n=>String(n).padStart(2,"0");
  const inc=profitIncomeEvents(),exp=expenseEvents(),ym=(d,yy,mm)=>d&&d.slice(0,7)===`${yy}-${pad(mm)}`;
@@ -418,7 +427,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-act]
  if(D.href)location.href=D.href;
  else if(D.delexp){e.preventDefault();e.stopPropagation();await delExpense(D.delexp)}
  else if(D.delrec){e.preventDefault();e.stopPropagation();delRecord(D.delrec)}
- else if(D.view){view=D.view;flt.q="";render()}
+ else if(D.view){if(!canOpenView(D.view)){alert("Für diesen Bereich liegt keine Freigabe vor.");return}view=D.view;flt.q="";render()}
  else if(D.new)newDoc(D.new);
  else if(D.open)openDoc(D.open);
  else if(D.cust)custForm(D.cust);
@@ -438,7 +447,12 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-act]
 
 (async()=>{const m=$("#acc-msg");
  try{const {data:{session}}=await sb.auth.getSession();if(!session){m.innerHTML='Bitte zuerst im <a href="admin.html">Mitarbeiterbereich anmelden</a>.';return}
-  const {data:p}=await sb.from("profiles").select("role").eq("id",session.user.id).single();if(p?.role!=="admin"){m.textContent="Dieser Bereich ist nur für Administratoren.";return}
+  const {data:p,error:profileError}=await sb.from("profiles").select("role,permissions,active").eq("id",session.user.id).single();
+  if(profileError||!p?.active){m.textContent="Dein Benutzerprofil konnte nicht geprüft werden. Bitte wende dich an den Inhaber.";return}
+  accountingProfile=p;accountingPermissions=Array.isArray(p.permissions)?p.permissions:[];
+  const hasAnyAccounting=p.role==="admin"||accountingPermissions.some(x=>typeof x==="string"&&x.startsWith("acc."));
+  if(!hasAnyAccounting){m.textContent="Für dein Konto ist kein Zugriff auf Buchhaltung und Rechnungen freigegeben. Bitte wende dich an den Inhaber.";return}
+  view=firstAllowedView();
   await load();m.hidden=true;$("#acc-app").hidden=false;render();
   // Live-Aktualisierung: neue/geänderte Buchhaltungsdatensätze ohne manuelles Neuladen anzeigen.
   const refreshRecords=async()=>{try{await load();if(!document.hidden)render()}catch(err){console.warn("Buchhaltung konnte nicht aktualisiert werden:",err)}};
