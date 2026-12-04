@@ -38,8 +38,19 @@
   const technician=profile.role==="technician";
   const perms=Array.isArray(profile.permissions)?profile.permissions:[];
   const canSeeRequests=owner||technician||perms.includes("inquiries.view");
-  $("#dashboard").hidden=!canSeeRequests;
-  if(!canSeeRequests){$("#dashboard").innerHTML='<p class="admin-error">Für dein Konto wurden noch keine Bereiche freigegeben. Bitte wende dich an den Inhaber.</p>';return;}
+  $("#dashboard").hidden=false;
+  const noAccessIds=["notify-bar",".dashboard-controls","#request-list","#dashboard-error","#dashboard-info","#teamsite-panel","#employee-panel"];
+  let noAccessNotice=$("#no-access-notice");
+  if(!noAccessNotice){
+    noAccessNotice=document.createElement("section");
+    noAccessNotice.id="no-access-notice";
+    noAccessNotice.className="no-access-notice";
+    noAccessNotice.innerHTML='<div class="section-kicker">UNITOPIA / MITARBEITERBEREICH</div><h2>Willkommen.</h2><p>Für dein Konto sind derzeit keine internen Bereiche freigegeben. Du kannst dich jederzeit oben rechts abmelden oder dich an den Inhaber wenden.</p>';
+    $("#dashboard .dashboard-top").insertAdjacentElement("afterend",noAccessNotice);
+  }
+  noAccessNotice.hidden=canSeeRequests;
+  noAccessIds.forEach(sel=>{const el=document.querySelector(sel);if(el)el.hidden=!canSeeRequests;});
+  if(!canSeeRequests)return;
   if(owner){$("#employee-panel").hidden=false;await loadTeam();}
   const canAccounting=owner||perms.some(x=>x.startsWith("acc."));$("#acc-link").hidden=!canAccounting;
   if(!owner&&!technician&&!perms.includes("inquiries.manage")){document.querySelectorAll('#request-list button[data-act="status"],#request-list button[data-act="del"]').forEach(x=>x.hidden=true);}

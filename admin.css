@@ -50,3 +50,41 @@
 .new-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--ac);color:#111;font-size:.68rem;font-weight:800;vertical-align:middle}.mail-warn{color:#ffb0b0;font-weight:700}
 
 .permission-editor{margin-top:22px;padding:18px;border:1px solid var(--line,#29413d);border-radius:14px;background:rgba(255,255,255,.025)}.permission-editor h3{margin:0 0 8px}.permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px;margin-top:14px}.permission-group{padding:12px;border:1px solid var(--line,#29413d);border-radius:10px}.permission-group strong{display:block;margin-bottom:8px}.permission-group label{display:flex;align-items:flex-start;gap:8px;margin:7px 0;font-size:.92rem}.permission-group input{margin-top:3px}
+
+
+/* Unitopia permission editor – consistent, readable card layout */
+.permission-editor{
+  margin-top:26px;padding:24px;
+  border:1px solid rgba(93,190,173,.24);
+  border-radius:18px;
+  background:linear-gradient(145deg,rgba(13,49,46,.96),rgba(7,31,30,.98));
+  box-shadow:0 12px 32px rgba(0,0,0,.16);
+}
+.permission-editor h3{font-size:1.15rem;letter-spacing:-.02em;margin:0 0 8px;color:var(--text,#f5f7f6)}
+.permission-editor>.form-hint,.permission-editor>p{color:var(--muted,#b8c8c4);line-height:1.6;max-width:70ch;margin:0}
+.permission-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px;align-items:stretch}
+.permission-group{
+  min-width:0;padding:18px 17px;border:1px solid rgba(112,190,174,.2);
+  border-radius:14px;background:rgba(4,25,24,.58);
+}
+.permission-group strong{display:block;margin:0 0 14px;color:#e8f4f0;font-size:.98rem;line-height:1.35}
+.permission-group label{
+  display:flex!important;align-items:flex-start!important;justify-content:flex-start!important;
+  gap:10px!important;margin:0!important;padding:8px 2px;
+  color:#e0eae7;font-size:.9rem;line-height:1.45;text-align:left!important;
+  cursor:pointer;
+}
+.permission-group label+label{border-top:1px solid rgba(255,255,255,.045)}
+.permission-group input[type="checkbox"]{
+  flex:0 0 16px;width:16px;height:16px;margin:2px 0 0!important;
+  accent-color:var(--ac,#55d6bd);cursor:pointer;
+}
+.no-access-notice{
+  margin:28px 0;padding:26px;border:1px solid rgba(93,190,173,.25);
+  border-radius:16px;background:linear-gradient(145deg,rgba(13,49,46,.96),rgba(7,31,30,.98));
+  color:#e8f4f0;max-width:760px;
+}
+.no-access-notice h2{margin:8px 0;font-size:clamp(1.4rem,3vw,2rem)}
+.no-access-notice p{margin:0;color:#bdcfca;line-height:1.65}
+@media(max-width:900px){.permission-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.permission-editor{padding:17px}.permission-grid{grid-template-columns:1fr}.permission-group{padding:15px}}
