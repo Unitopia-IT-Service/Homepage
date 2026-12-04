@@ -2,18 +2,9 @@
  const $=s=>document.querySelector(s),cfg=window.UNITOPIA_CONFIG||{};
  if(!window.supabase||!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes("DEIN-PROJEKT")){$("#login-error").textContent="Supabase ist noch nicht konfiguriert.";return;}
  const sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
- let currentUser=null,requests=[],selected=null,statusTarget=null,team=[],editingMember=null,currentProfile=null;
+ let currentUser=null,currentRole=null,requests=[],selected=null,statusTarget=null,team=[],editingMember=null;
  const statuses=["Neu","In Bearbeitung","Abgeschlossen","Abgelehnt"];
  const JOBS=["Inhaber","Mitarbeiter","Techniker","Webentwickler","Support"];
- const PERMISSION_GROUPS={
-  "Anfragen":[["inquiries.view","Anfragen ansehen"],["inquiries.manage","Anfragen bearbeiten und Status ändern"]],
-  "Buchhaltung – Bereiche":[["acc.dashboard","Dashboard"],["acc.invoices.view","Rechnungen ansehen"],["acc.offers.view","Angebote ansehen"],["acc.customers.view","Kunden ansehen"],["acc.dunning.view","Mahnwesen ansehen"],["acc.incoming.view","Eingangsrechnungen ansehen"],["acc.protocols.view","Protokolle ansehen"],["acc.bookkeeping.view","Buchhaltung ansehen"],["acc.cash.view","Kassenbuch ansehen"],["acc.afa.view","AfA ansehen"],["acc.tax.view","Steuern ansehen"],["acc.settings.view","Einstellungen ansehen"]],
-  "Buchhaltung – Funktionen":[["acc.invoices.create","Rechnungen erstellen"],["acc.invoices.edit","Rechnungen bearbeiten (nicht stornieren)"],["acc.offers.create","Angebote erstellen"],["acc.offers.edit","Angebote bearbeiten"],["acc.customers.create","Kunden anlegen"],["acc.customers.edit","Kunden bearbeiten"],["acc.dunning.create","Mahnungen erstellen"],["acc.incoming.create","Eingangsrechnungen anlegen"],["acc.incoming.edit","Eingangsrechnungen bearbeiten"],["acc.protocols.create","Protokolle erstellen"],["acc.protocols.edit","Protokolle bearbeiten"],["acc.bookkeeping.manual","Manuelle Buchungen erfassen"],["acc.cash.create","Kassenbuch-Buchungen erfassen"],["acc.afa.edit","AfA-Einträge anlegen und bearbeiten"],["acc.tax.export","Steuerdaten exportieren"],["acc.settings.edit","Einstellungen bearbeiten"]],
-  "Weitere Bereiche":[["team.view","Teamanzeigen verwalten"]]
- };
- const defaultPermsFor=job=>job==="Techniker"?["inquiries.view","team.view"]:[];
- function renderPermissionEditor(prefix,selected=[]){const host=$("#"+prefix+"-permissions"),wrap=$("#"+prefix+"-permissions-wrap");if(!host||!wrap)return;wrap.hidden=true;host.innerHTML=Object.entries(PERMISSION_GROUPS).map(([group,items])=>`<div class="permission-group"><strong>${esc(group)}</strong>${items.map(([key,label])=>`<label><input type="checkbox" value="${key}" ${selected.includes(key)?"checked":""}> <span>${esc(label)}</span></label>`).join("")}</div>`).join("");}
- function readPermissions(prefix){return [...$("#"+prefix+"-permissions").querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value)}
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=s=>s?new Date(s).toLocaleString("de-DE"):"—";
  const dde=d=>{const [y,m,t]=d.split("-");return t+"."+m+"."+y;};
@@ -31,36 +22,13 @@
  }
  async function enter(user){
   currentUser=user;$("#login-panel").hidden=true;$("#dashboard").hidden=false;$("#user-label").textContent=user.email;
-  const {data:profile}=await sb.from("profiles").select("role,job_title,permissions,active").eq("id",user.id).single();currentProfile=profile;
-  if(!profile?.active){await sb.auth.signOut();location.reload();return;}
-  const owner=profile.role==="admin";
-  const technician=profile.role==="technician";
-  const perms=Array.isArray(profile.permissions)?profile.permissions:[];
-  const canSeeRequests=owner||technician||perms.includes("inquiries.view");
-  const canManageTeamSite=owner||perms.includes("team.view");
-  const canAccounting=owner||perms.some(x=>x.startsWith("acc."));
-  const canManageEmployees=owner;
-  const cards=[];
-  if(canSeeRequests)cards.push({id:"inquiries",title:"Anfragen",description:"Kundenanfragen ansehen" ,icon:"✉"});
-  if(canAccounting)cards.push({id:"accounting",title:"Buchhaltung & Rechnungen",description:"Freigegebene Buchhaltungsfunktionen öffnen",icon:"€",href:"buchhaltung.html"});
-  if(canManageTeamSite)cards.push({id:"teamsite",title:"Unser Team",description:"Teamdarstellung auf der öffentlichen Website verwalten",icon:"✦"});
-  if(canManageEmployees)cards.push({id:"employees",title:"Teamzugang",description:"Mitarbeiter einladen und Berechtigungen verwalten",icon:"♙"});
-  $("#workspace-cards").innerHTML=cards.map(c=>c.href?`<a class="workspace-card" href="${c.href}"><span class="workspace-card-icon">${c.icon}</span><span class="workspace-card-copy"><strong>${esc(c.title)}</strong><small>${esc(c.description)}</small></span><span class="workspace-card-arrow">↗</span></a>`:`<button type="button" class="workspace-card" data-workspace="${c.id}"><span class="workspace-card-icon">${c.icon}</span><span class="workspace-card-copy"><strong>${esc(c.title)}</strong><small>${esc(c.description)}</small></span><span class="workspace-card-arrow">→</span></button>`).join("");
-  $("#workspace-home-panel").hidden=false;$("#inquiries-workspace").hidden=true;$("#teamsite-panel").hidden=true;$("#employee-panel").hidden=true;$("#workspace-home").hidden=true;
-  let noAccessNotice=$("#no-access-notice");
-  if(!noAccessNotice){noAccessNotice=document.createElement("section");noAccessNotice.id="no-access-notice";noAccessNotice.className="no-access-notice";noAccessNotice.innerHTML='<h2>Willkommen.</h2><p>Für dein Konto sind derzeit keine internen Bereiche freigegeben. Du kannst dich oben jederzeit abmelden oder dich an den Inhaber wenden.</p>';$("#workspace-home-panel").append(noAccessNotice);}
-  noAccessNotice.hidden=cards.length>0;
-  if(canSeeRequests){await loadRequests();startLive();updateNotifyUI();}
-  if(canManageTeamSite)await loadTeamSite();
-  if(canManageEmployees)await loadTeam();
-  if(!owner&&!technician&&!perms.includes("inquiries.manage")){document.querySelectorAll('#request-list button[data-act="status"],#request-list button[data-act="del"]').forEach(x=>x.hidden=true);}
+  await loadRequests();startLive();updateNotifyUI();loadTeamSite();
+  const {data:profile}=await sb.from("profiles").select("role").eq("id",user.id).single();
+  currentRole=profile?.role||"employee";
+  const noteWrite=currentRole==="admin";
+  $(".note-label").hidden=!noteWrite;$("#save-note").hidden=!noteWrite;
+  if(profile?.role==="admin"){$("#employee-panel").hidden=false;$("#acc-link").hidden=false;await loadTeam();}
  }
- function openWorkspace(id){
-  $("#workspace-home-panel").hidden=true;$("#inquiries-workspace").hidden=id!=="inquiries";$("#teamsite-panel").hidden=id!=="teamsite";$("#employee-panel").hidden=id!=="employees";$("#workspace-home").hidden=false;
-  const titles={inquiries:"Anfragen",teamsite:"Unser Team",employees:"Teamzugang"};$("#workspace-heading").innerHTML=esc(titles[id]||"Mein Arbeitsbereich")+"<span>.</span>";
- }
- $("#workspace-cards").addEventListener("click",e=>{const card=e.target.closest("[data-workspace]");if(card)openWorkspace(card.dataset.workspace);});
- $("#workspace-home").addEventListener("click",()=>{$("#workspace-home-panel").hidden=false;$("#inquiries-workspace").hidden=true;$("#teamsite-panel").hidden=true;$("#employee-panel").hidden=true;$("#workspace-home").hidden=true;$("#workspace-heading").textContent="Mein Arbeitsbereich.";});
  $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const {data,error}=await sb.auth.signInWithPassword({email:f.get("email"),password:f.get("password")});if(error){$("#login-error").textContent="Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen.";return;}$("#login-error").textContent="";await enter(data.user);});
  $("#password-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),a=f.get("password"),b=f.get("password2"),err=$("#password-error");
   if(String(a).length<10){err.textContent="Das Passwort braucht mindestens 10 Zeichen.";return;}
@@ -111,25 +79,23 @@
  function jobField(prefix){const sel=$("#"+prefix+"-job"),wrap=$("#"+prefix+"-job-wrap");sel.innerHTML=JOBS.map(j=>`<option>${j}</option>`).join("")+'<option value="__other">Andere Bezeichnung …</option>';sel.onchange=()=>{wrap.hidden=sel.value!=="__other";};}
  const setJob=(prefix,job)=>{const sel=$("#"+prefix+"-job"),inp=$("#"+prefix+"-job-custom");if(job&&!JOBS.includes(job)){sel.value="__other";inp.value=job;}else{sel.value=job||JOBS[1];inp.value="";}sel.onchange();};
  const getJob=prefix=>{const sel=$("#"+prefix+"-job");return sel.value==="__other"?$("#"+prefix+"-job-custom").value.trim():sel.value;};
- jobField("inv");jobField("mem");renderPermissionEditor("inv",[]);renderPermissionEditor("mem",[]);
- $("#inv-job").addEventListener("change",()=>{$("#inv-permissions-wrap").hidden=getJob("inv")!=="Mitarbeiter";if(getJob("inv")==="Techniker")renderPermissionEditor("inv",defaultPermsFor("Techniker"));});
- $("#mem-job").addEventListener("change",()=>{$("#mem-permissions-wrap").hidden=getJob("mem")!=="Mitarbeiter";if(getJob("mem")==="Techniker")renderPermissionEditor("mem",defaultPermsFor("Techniker"));});
+ jobField("inv");jobField("mem");
  const nameOf=p=>[p.first_name,p.last_name].filter(Boolean).join(" ")||"Name noch nicht hinterlegt";
- async function loadTeam(){const {data,error}=await sb.from("profiles").select("id,email,role,active,first_name,last_name,phone,job_title,permissions").order("created_at",{ascending:true});
+ async function loadTeam(){const {data,error}=await sb.from("profiles").select("id,email,role,active,first_name,last_name,phone,job_title").order("created_at",{ascending:true});
   if(error){$("#employee-list").textContent="Teamkonten konnten nicht geladen werden. Wurde supabase/schema.sql ausgeführt?";return;}
   team=data||[];$("#employee-list").innerHTML=team.map(p=>{const me=p.id===currentUser.id;
-   return `<article class="member-card ${p.active?"":"inactive"}" data-id="${p.id}"><div class="member-top"><h4>${esc(nameOf(p))}${me?" (du)":""}</h4><span class="tag">${p.job_title==="Inhaber"?"Inhaber":p.role==="technician"?"Techniker":"Mitarbeiter"}${p.active?"":" · deaktiviert"}</span></div><dl><dt>E-Mail</dt><dd><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd><dt>Telefon</dt><dd>${p.phone?`<a href="tel:${esc(p.phone.replace(/[^+\d]/g,""))}">${esc(p.phone)}</a>`:"—"}</dd></dl><p class="member-job">${esc(p.job_title||"Position nicht festgelegt")}</p><div class="row-actions"><button class="button button-ghost" data-act="edit">Bearbeiten</button>${me?"":`<button class="button button-ghost" data-act="toggle">${p.active?"Deaktivieren":"Aktivieren"}</button><button class="button button-ghost btn-danger" data-act="remove">Entfernen</button>`}</div></article>`;}).join("")||"Noch keine Mitarbeiterkonten vorhanden.";}
+   return `<article class="member-card ${p.active?"":"inactive"}" data-id="${p.id}"><div class="member-top"><h4>${esc(nameOf(p))}${me?" (du)":""}</h4><span class="tag">${p.role==="admin"?"Administrator":"Mitarbeiter"}${p.active?"":" · deaktiviert"}</span></div><dl><dt>E-Mail</dt><dd><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd><dt>Telefon</dt><dd>${p.phone?`<a href="tel:${esc(p.phone.replace(/[^+\d]/g,""))}">${esc(p.phone)}</a>`:"—"}</dd></dl><p class="member-job">${esc(p.job_title||"Position nicht festgelegt")}</p><div class="row-actions"><button class="button button-ghost" data-act="edit">Bearbeiten</button>${me?"":`<button class="button button-ghost" data-act="toggle">${p.active?"Deaktivieren":"Aktivieren"}</button><button class="button button-ghost btn-danger" data-act="remove">Entfernen</button>`}</div></article>`;}).join("")||"Noch keine Mitarbeiterkonten vorhanden.";}
  $("#employee-list").addEventListener("click",async ev=>{const btn=ev.target.closest("button[data-act]");if(!btn)return;const p=team.find(x=>x.id===btn.closest(".member-card").dataset.id);if(!p)return;
-  if(btn.dataset.act==="edit"){editingMember=p;const f=$("#member-form").elements;f.first_name.value=p.first_name||"";f.last_name.value=p.last_name||"";f.email.value=p.email||"";f.phone.value=p.phone||"";setJob("mem",p.job_title);renderPermissionEditor("mem",p.permissions||[]);$("#mem-permissions-wrap").hidden=getJob("mem")!=="Mitarbeiter";$("#member-error").textContent="";$("#member-dialog").showModal();}
+  if(btn.dataset.act==="edit"){editingMember=p;const f=$("#member-form").elements;f.first_name.value=p.first_name||"";f.last_name.value=p.last_name||"";f.email.value=p.email||"";f.phone.value=p.phone||"";setJob("mem",p.job_title);$("#member-error").textContent="";$("#member-dialog").showModal();}
   else if(btn.dataset.act==="toggle"){const {error}=await sb.from("profiles").update({active:!p.active}).eq("id",p.id);if(error){alert("Änderung fehlgeschlagen.");return;}await loadTeam();}
   else if(confirm("„"+nameOf(p)+"“ ("+p.email+") wirklich aus dem Teamzugang entfernen?\nDas Konto wird gelöscht und der Zugang ist sofort beendet.")){const {error}=await sb.functions.invoke("manage-team",{body:{action:"remove",user_id:p.id}});if(error){alert(await fnError(error,"manage-team"));return;}await loadTeam();}});
  $("#member-form").addEventListener("submit",async e=>{e.preventDefault();if(!editingMember)return;const f=e.currentTarget.elements,err=$("#member-error"),btn=$("#member-save");err.textContent="";btn.disabled=true;
-  const {error}=await sb.functions.invoke("manage-team",{body:{action:"update",user_id:editingMember.id,first_name:f.first_name.value,last_name:f.last_name.value,email:f.email.value,phone:f.phone.value,job_title:getJob("mem"),permissions:getJob("mem")==="Mitarbeiter"?readPermissions("mem"):defaultPermsFor(getJob("mem"))}});btn.disabled=false;
+  const {error}=await sb.functions.invoke("manage-team",{body:{action:"update",user_id:editingMember.id,first_name:f.first_name.value,last_name:f.last_name.value,email:f.email.value,phone:f.phone.value,job_title:getJob("mem")}});btn.disabled=false;
   if(error){err.textContent=await fnError(error,"manage-team");return;}$("#member-dialog").close();await loadTeam();});
  $("#member-cancel").addEventListener("click",()=>$("#member-dialog").close());
  $("#invite-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,f=form.elements,msg=$("#invite-message"),btn=$("#invite-send");msg.className="";msg.textContent="Einladung wird gesendet …";btn.disabled=true;
   const siteBase=window.UNITOPIA_SITE_BASE();if(!siteBase){msg.className="admin-error";msg.textContent="Bitte in config.js bei SITE_URL die echte Website-Adresse eintragen (oder admin.html über die echte Domain öffnen), sonst führt der Link auf localhost.";btn.disabled=false;return;}
-  const body={action:"invite",first_name:f.first_name.value,last_name:f.last_name.value,email:f.email.value,phone:f.phone.value,job_title:getJob("inv"),permissions:getJob("inv")==="Mitarbeiter"?readPermissions("inv"):defaultPermsFor(getJob("inv")),redirect_to:siteBase+"/admin.html"};
+  const body={action:"invite",first_name:f.first_name.value,last_name:f.last_name.value,email:f.email.value,phone:f.phone.value,job_title:getJob("inv"),redirect_to:siteBase+"/admin.html"};
   const {error}=await sb.functions.invoke("manage-team",{body});btn.disabled=false;
   if(error){msg.className="admin-error";msg.textContent=await fnError(error,"manage-team");return;}
   msg.className="admin-ok";msg.textContent="✓ Einladung an "+body.email+" wurde gesendet. Über den Link in der E-Mail legt die Person ihr Passwort fest.";form.reset();$("#inv-job").onchange();await loadTeam();});
