@@ -49,22 +49,54 @@
 .request-row.fresh,.app-card.fresh{border-color:var(--ac)!important;box-shadow:0 0 0 2px #2DD4BF55;animation:pulse 1.6s ease-in-out 3}@keyframes pulse{50%{box-shadow:0 0 0 6px #2DD4BF22}}
 .new-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--ac);color:#111;font-size:.68rem;font-weight:800;vertical-align:middle}.mail-warn{color:#ffb0b0;font-weight:700}
 
-/* Unitopia: aufgeräumter Dialog zum Bearbeiten von Teammitgliedern */
-#member-dialog.unitopia-member-dialog{width:min(760px,94vw);max-width:760px;max-height:92vh;overflow:auto;padding:0;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 80px #0009}
-#member-dialog .member-edit-content{box-sizing:border-box;width:100%;min-width:0;max-width:none;padding:clamp(20px,4vw,38px);background:transparent!important;border:0!important;overflow:visible;}
-.member-edit-head{padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:24px}
-.member-edit-head h2{font-size:clamp(1.55rem,4vw,2rem);margin:9px 0 7px}
-.member-edit-head p,.member-section-title p,.member-edit-notice p{margin:0;color:var(--muted);font-size:.9rem;line-height:1.55}
-.member-edit-section{padding:22px;border:1px solid var(--line);border-radius:16px;background:#ffffff05}
-.member-section-title{display:flex;align-items:center;gap:14px;margin-bottom:22px}
-.member-section-title>span{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px;background:#2dd4bf20;color:var(--ac);font-weight:800}
-.member-section-title h3{margin:0 0 4px;font-size:1.08rem}
-.member-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.member-edit-grid label{display:grid;gap:8px;min-width:0;color:var(--text);font-size:.9rem;font-weight:600}
-.member-edit-grid input,.member-edit-grid select{box-sizing:border-box;width:100%;min-width:0;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:#041414;color:var(--text);font:inherit}
-.member-edit-grid input:focus,.member-edit-grid select:focus{outline:2px solid #2dd4bf88;outline-offset:1px}
-.member-edit-notice{margin-top:18px;padding:15px 17px;border:1px solid #2dd4bf55;border-radius:12px;background:#2dd4bf0c}
-.member-edit-notice strong{display:block;margin-bottom:5px;color:var(--ac)}
-.member-edit-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:24px}
-#member-dialog .admin-error{margin:12px 0 0}
-@media(max-width:560px){.member-edit-grid{grid-template-columns:1fr}.member-edit-section{padding:17px}.member-edit-actions{flex-direction:column-reverse}.member-edit-actions .button{width:100%}}
+.permission-editor{margin-top:22px;padding:18px;border:1px solid var(--line,#29413d);border-radius:14px;background:rgba(255,255,255,.025)}.permission-editor h3{margin:0 0 8px}.permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px;margin-top:14px}.permission-group{padding:12px;border:1px solid var(--line,#29413d);border-radius:10px}.permission-group strong{display:block;margin-bottom:8px}.permission-group label{display:flex;align-items:flex-start;gap:8px;margin:7px 0;font-size:.92rem}.permission-group input{margin-top:3px}
+
+
+/* Unitopia permission editor – consistent, readable card layout */
+.permission-editor{
+  margin-top:26px;padding:24px;
+  border:1px solid rgba(93,190,173,.24);
+  border-radius:18px;
+  background:linear-gradient(145deg,rgba(13,49,46,.96),rgba(7,31,30,.98));
+  box-shadow:0 12px 32px rgba(0,0,0,.16);
+}
+.permission-editor h3{font-size:1.15rem;letter-spacing:-.02em;margin:0 0 8px;color:var(--text,#f5f7f6)}
+.permission-editor>.form-hint,.permission-editor>p{color:var(--muted,#b8c8c4);line-height:1.6;max-width:70ch;margin:0}
+.permission-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px;align-items:stretch}
+.permission-group{
+  min-width:0;padding:18px 17px;border:1px solid rgba(112,190,174,.2);
+  border-radius:14px;background:rgba(4,25,24,.58);
+}
+.permission-group strong{display:block;margin:0 0 14px;color:#e8f4f0;font-size:.98rem;line-height:1.35}
+.permission-group label{
+  display:flex!important;align-items:flex-start!important;justify-content:flex-start!important;
+  gap:10px!important;margin:0!important;padding:8px 2px;
+  color:#e0eae7;font-size:.9rem;line-height:1.45;text-align:left!important;
+  cursor:pointer;
+}
+.permission-group label+label{border-top:1px solid rgba(255,255,255,.045)}
+.permission-group input[type="checkbox"]{
+  flex:0 0 16px;width:16px;height:16px;margin:2px 0 0!important;
+  accent-color:var(--ac,#55d6bd);cursor:pointer;
+}
+.no-access-notice{
+  margin:28px 0;padding:26px;border:1px solid rgba(93,190,173,.25);
+  border-radius:16px;background:linear-gradient(145deg,rgba(13,49,46,.96),rgba(7,31,30,.98));
+  color:#e8f4f0;max-width:760px;
+}
+.no-access-notice h2{margin:8px 0;font-size:clamp(1.4rem,3vw,2rem)}
+.no-access-notice p{margin:0;color:#bdcfca;line-height:1.65}
+@media(max-width:900px){.permission-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.permission-editor{padding:17px}.permission-grid{grid-template-columns:1fr}.permission-group{padding:15px}}
+
+/* Gemeinsame Unitopia-Startseite: zeigt nur die freigegebenen Arbeitsbereiche */
+.workspace-home{margin:28px 0 42px;padding:clamp(22px,3vw,34px);border:1px solid rgba(93,190,173,.22);border-radius:20px;background:linear-gradient(145deg,rgba(13,49,46,.78),rgba(7,31,30,.88));}
+.workspace-home h2{margin:8px 0;font-size:clamp(1.45rem,3vw,2rem);letter-spacing:-.03em;color:var(--text,#f5f7f6)}
+.workspace-intro{margin:0;color:var(--muted,#b8c8c4);line-height:1.6}
+.workspace-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:24px}
+.workspace-card{min-height:112px;display:flex;align-items:center;gap:16px;padding:20px;text-align:left;text-decoration:none;color:var(--text,#f5f7f6);border:1px solid rgba(112,190,174,.22);border-radius:16px;background:rgba(4,25,24,.72);transition:transform .18s ease,border-color .18s ease,background .18s ease;cursor:pointer;font:inherit}
+.workspace-card:hover,.workspace-card:focus-visible{transform:translateY(-2px);border-color:var(--ac,#55d6bd);background:rgba(20,66,59,.8);outline:none}
+.workspace-card-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:14px;background:rgba(45,212,191,.13);color:var(--ac,#55d6bd);font-size:1.55rem;font-weight:800}
+.workspace-card-copy{display:grid;gap:6px;min-width:0;flex:1}.workspace-card-copy strong{font-size:1.02rem;line-height:1.3}.workspace-card-copy small{color:var(--muted,#b8c8c4);font-size:.87rem;line-height:1.45}.workspace-card-arrow{color:var(--ac,#55d6bd);font-size:1.25rem;font-weight:800}
+#workspace-home{white-space:nowrap}
+@media(max-width:560px){.workspace-home{padding:18px}.workspace-cards{grid-template-columns:1fr}.workspace-card{min-height:96px;padding:16px}}
