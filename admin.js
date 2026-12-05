@@ -54,9 +54,8 @@
   profileSignature=JSON.stringify({role:profile.role,active:profile.active,permissions:profile.permissions||[]});
   watchOwnProfile(user.id);
   const owner=profile.role==="admin";
-  const technician=profile.role==="technician";
   const perms=Array.isArray(profile.permissions)?profile.permissions:[];
-  const canSeeRequests=owner||technician||perms.includes("inquiries.view");
+  const canSeeRequests=owner||perms.includes("inquiries.view");
   const canManageTeamSite=owner||perms.includes("team.view");
   const canAccounting=owner||perms.includes("acc.access");
   const canManageEmployees=owner;
@@ -168,7 +167,7 @@
  function jobField(prefix){const sel=$("#"+prefix+"-job"),wrap=$("#"+prefix+"-job-wrap");sel.innerHTML=JOBS.map(j=>`<option>${j}</option>`).join("")+'<option value="__other">Andere Bezeichnung …</option>';sel.onchange=()=>{wrap.hidden=sel.value!=="__other";};}
  const setJob=(prefix,job)=>{const sel=$("#"+prefix+"-job"),inp=$("#"+prefix+"-job-custom");if(job&&!JOBS.includes(job)){sel.value="__other";inp.value=job;}else{sel.value=job||JOBS[1];inp.value="";}sel.onchange();};
  const getJob=prefix=>{const sel=$("#"+prefix+"-job");return sel.value==="__other"?$("#"+prefix+"-job-custom").value.trim():sel.value;};
- jobField("inv");jobField("mem");renderPermissionEditor("inv",[]);renderPermissionEditor("mem",[]);
+ jobField("inv");jobField("mem");renderPermissionEditor("inv",[]);renderPermissionEditor("mem",[]);$("#inv-permissions-wrap").hidden=false;$("#mem-permissions-wrap").hidden=false;
  // Die Position ist nur eine Bezeichnung. Berechtigungen werden ausschließlich individuell gesetzt.
  $("#inv-job").addEventListener("change",()=>{$("#inv-permissions-wrap").hidden=false;});
  $("#mem-job").addEventListener("change",()=>{$("#mem-permissions-wrap").hidden=false;});
@@ -176,7 +175,7 @@
  async function loadTeam(){const {data,error}=await sb.from("profiles").select("id,email,role,active,first_name,last_name,phone,job_title,permissions").order("created_at",{ascending:true});
   if(error){$("#employee-list").textContent="Teamkonten konnten nicht geladen werden. Wurde supabase/schema.sql ausgeführt?";return;}
   team=data||[];$("#employee-list").innerHTML=team.map(p=>{const me=p.id===currentUser.id;
-   return `<article class="member-card ${p.active?"":"inactive"}" data-id="${p.id}"><div class="member-top"><h4>${esc(nameOf(p))}${me?" (du)":""}</h4><span class="tag">${p.job_title==="Inhaber"?"Inhaber":p.role==="technician"?"Techniker":"Mitarbeiter"}${p.active?"":" · deaktiviert"}</span></div><dl><dt>E-Mail</dt><dd><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd><dt>Telefon</dt><dd>${p.phone?`<a href="tel:${esc(p.phone.replace(/[^+\d]/g,""))}">${esc(p.phone)}</a>`:"—"}</dd></dl><p class="member-job">${esc(p.job_title||"Position nicht festgelegt")}</p><div class="row-actions"><button class="button button-ghost" data-act="edit">Bearbeiten</button>${me?"":`<button class="button button-ghost" data-act="toggle">${p.active?"Deaktivieren":"Aktivieren"}</button><button class="button button-ghost btn-danger" data-act="remove">Entfernen</button>`}</div></article>`;}).join("")||"Noch keine Mitarbeiterkonten vorhanden.";}
+   return `<article class="member-card ${p.active?"":"inactive"}" data-id="${p.id}"><div class="member-top"><h4>${esc(nameOf(p))}${me?" (du)":""}</h4><span class="tag">${esc(p.job_title||"Position nicht festgelegt")}${p.active?"":" · deaktiviert"}</span></div><dl><dt>E-Mail</dt><dd><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd><dt>Telefon</dt><dd>${p.phone?`<a href="tel:${esc(p.phone.replace(/[^+\d]/g,""))}">${esc(p.phone)}</a>`:"—"}</dd></dl><p class="member-job">${esc(p.job_title||"Position nicht festgelegt")}</p><div class="row-actions"><button class="button button-ghost" data-act="edit">Bearbeiten</button>${me?"":`<button class="button button-ghost" data-act="toggle">${p.active?"Deaktivieren":"Aktivieren"}</button><button class="button button-ghost btn-danger" data-act="remove">Entfernen</button>`}</div></article>`;}).join("")||"Noch keine Mitarbeiterkonten vorhanden.";}
  $("#employee-list").addEventListener("click",async ev=>{const btn=ev.target.closest("button[data-act]");if(!btn)return;const p=team.find(x=>x.id===btn.closest(".member-card").dataset.id);if(!p)return;
   if(btn.dataset.act==="edit"){editingMember=p;const f=$("#member-form").elements;f.first_name.value=p.first_name||"";f.last_name.value=p.last_name||"";f.email.value=p.email||"";f.phone.value=p.phone||"";setJob("mem",p.job_title);renderPermissionEditor("mem",p.permissions||[]);$("#mem-permissions-wrap").hidden=false;$("#member-error").textContent="";$("#member-dialog").showModal();}
   else if(btn.dataset.act==="toggle"){const {error}=await sb.from("profiles").update({active:!p.active}).eq("id",p.id);if(error){alert("Änderung fehlgeschlagen.");return;}await loadTeam();}
