@@ -109,23 +109,25 @@ const helpBox=(html,cls="acc-help")=>S.helpInfo===false?"":`<div class="hint ${c
 function perSel(){const y=new Date().getFullYear();return `<div class="acc-bar"><select id="py">${[y-2,y-1,y,y+1].map(v=>`<option ${v===per.y?"selected":""}>${v}</option>`).join("")}</select><select id="pp">${[["Y","Ganzes Jahr"],["Q1","Quartal 1"],["Q2","Quartal 2"],["Q3","Quartal 3"],["Q4","Quartal 4"],...Array.from({length:12},(_,i)=>["M"+(i+1),new Date(2000,i).toLocaleString("de-DE",{month:"long"})])].map(([k,t])=>`<option value="${k}" ${k===per.p?"selected":""}>${t}</option>`).join("")}</select></div>`}
 
 /* ---------- Ansichten ---------- */
-const NAV_PERMISSION={dash:"acc.dashboard",invoice:"acc.invoices.view",offer:"acc.offers.view",customer:"acc.customers.view",dun:"acc.dunning.view",expense:"acc.incoming.view",prot:"acc.protocols.view",books:"acc.bookkeeping.view",cash:"acc.cash.view",afa:"acc.afa.view",tax:"acc.tax.view",reports:"acc.bookkeeping.view",set:"acc.settings.view"};
+const NAV_PERMISSION={dash:"acc.dashboard",invoice:"acc.invoices.view",offer:"acc.offers.view",customer:"acc.customers.view",dun:"acc.dunning.view",expense:"acc.incoming.view",orders:"acc.bookkeeping.view",prot:"acc.protocols.view",books:"acc.bookkeeping.view",cash:"acc.cash.view",afa:"acc.afa.view",tax:"acc.tax.view",set:"acc.settings.view"};
 const hasAccPermission=key=>accountingProfile?.role==="admin"||accountingPermissions.includes(key);
-const canOpenView=key=>accountingProfile?.role==="admin"||(key!=="orders"&&!!NAV_PERMISSION[key]&&hasAccPermission(NAV_PERMISSION[key]));
+const canOpenView=key=>key!=="reports"&&(accountingProfile?.role==="admin"||!!NAV_PERMISSION[key]&&hasAccPermission(NAV_PERMISSION[key]));
 const ACTION_PERMISSION={
- invoice:{create:"acc.invoices.create",edit:"acc.invoices.edit",delete:"acc.invoices.delete"},
+ invoice:{create:"acc.invoices.create",edit:"acc.invoices.edit"},
  offer:{create:"acc.offers.create",edit:"acc.offers.edit",delete:"acc.offers.delete"},
  customer:{create:"acc.customers.create",edit:"acc.customers.edit",delete:"acc.customers.delete"},
  expense:{create:"acc.incoming.create",edit:"acc.incoming.edit",delete:"acc.incoming.delete"},
  prot:{create:"acc.protocols.create",edit:"acc.protocols.edit",delete:"acc.protocols.delete"},
- books:{create:"acc.bookkeeping.manual",edit:"acc.bookkeeping.manual",delete:"acc.bookkeeping.delete"},
+ books:{create:"acc.bookkeeping.manual",edit:"acc.bookkeeping.manual"},
  cash:{create:"acc.cash.create",edit:"acc.cash.create",delete:"acc.cash.delete"},
- afa:{create:"acc.afa.edit",edit:"acc.afa.edit",delete:"acc.afa.delete"},
+ afa:{},
  set:{edit:"acc.settings.edit"}
 };
 const canAction=(kind,action)=>accountingProfile?.role==="admin"||!!ACTION_PERMISSION[kind]?.[action]&&hasAccPermission(ACTION_PERMISSION[kind][action]);
 function enforceActionVisibility(root=document){
  root.querySelectorAll("[data-new]").forEach(el=>{el.hidden=!canAction(el.dataset.new,"create")});
+ root.querySelectorAll('[data-act="storno"]').forEach(el=>{el.hidden=!canAction("invoice","edit")});
+ root.querySelectorAll('[data-act="korr"]').forEach(el=>{el.hidden=!canAction("invoice","create")});
  root.querySelectorAll("[data-delrec]").forEach(el=>{const r=byId(el.dataset.delrec);el.hidden=!r||!canAction(r.kind,"delete")});
  root.querySelectorAll("[data-delexp]").forEach(el=>{el.hidden=!canAction("expense","delete")});
  root.querySelectorAll('[data-act="newexp"],[data-act="importxml"]').forEach(el=>{el.hidden=!canAction("expense","create")});
@@ -134,7 +136,7 @@ function enforceActionVisibility(root=document){
  root.querySelectorAll('[data-act="newcat"],[data-act="seed"]').forEach(el=>{el.hidden=!canAction("set","edit")});
 }
 
-function firstAllowedView(){return NAV.find(([key])=>key!=="orders"&&canOpenView(key))?.[0]||null;}
+function firstAllowedView(){return NAV.find(([key])=>canOpenView(key))?.[0]||null;}
 function render(){
  if(!canOpenView(view))view=firstAllowedView();
  if(!view){$("#acc-nav").innerHTML="";$("#view").innerHTML=`<section class="card"><h2>Buchhaltung &amp; Rechnungen</h2><p class="hint">Dein Buchhaltungszugriff ist aktiv. Aktuell ist jedoch kein einzelner Buchhaltungsbereich zur Ansicht freigegeben. Bitte wende dich an den Inhaber, wenn du einen Bereich benötigst.</p></section>`;return;}
@@ -289,7 +291,7 @@ async function makePdf(d,k){await loadLib();const {jsPDF}=window.jspdf,doc=new j
  return doc.output("datauristring").split(",")[1]}
 
 /* ---------- Aktionen Dokument ---------- */
-async function stornoOrKorr(storno){const r=byId(ed.id),d=r.data;const lines=d.lines.map(l=>({...l,qty:storno?-num(l.qty):l.qty}));
+async function stornoOrKorr(storno){if(storno?!canAction("invoice","edit"):!canAction("invoice","create")){alert(storno?"Für das Stornieren fehlt die Freigabe Rechnungen bearbeiten.":"Für eine Korrekturrechnung fehlt die Freigabe Rechnungen erstellen.");return}const r=byId(ed.id),d=r.data;const lines=d.lines.map(l=>({...l,qty:storno?-num(l.qty):l.qty}));
  const nd={...d,k2:storno?"Storno":"Korrekturrechnung",no:null,date:today(),due:today(),status:"Entwurf",payments:[],reminders:[],lines,ref:d.no,archived:false,deducted:undefined,invoiced:undefined};
  if(storno){if(!confirm("Stornorechnung zu "+d.no+" erstellen und festschreiben?"))return;nd.no=nextNo("invoice","RE");nd.status="Offen";const s=await save("invoice",nd,null,{locked:true});if(s){await save("invoice",{...d,status:"Storniert"},r.id);ed.id=s.id;view="invoice";render();openDoc(s.id)}}
  else{ed={id:null,kind:"invoice",locked:false,d:nd};docForm()}}
@@ -311,7 +313,7 @@ const acts={
  mailsend:async()=>{const to=$("#m-to").value.trim(),m=$("#m-msg"),btn=$('[data-act="mailsend"]');if(!/^\S+@\S+\.\S+$/.test(to)){m.textContent="Bitte eine gültige E-Mail-Adresse eintragen.";return}
   if(!confirm("E-Mail mit PDF jetzt an "+to+" senden?"))return;btn.disabled=true;m.textContent="PDF wird erstellt …";
   try{const pdf=await makePdf(ed.d,ed.kind);m.textContent="Wird gesendet …";
-   const {data,error}=await sb.functions.invoke("send-document",{body:{to,subject:$("#m-sub").value,text:$("#m-body").value,filename:pdfName(ed.d,ed.kind),pdf}});
+   const {data,error}=await sb.functions.invoke("send-document",{body:{kind:ed.kind,to,subject:$("#m-sub").value,text:$("#m-body").value,filename:pdfName(ed.d,ed.kind),pdf}});
    if(error||data?.error){let t=data?.error;if(!t&&error?.context?.json){try{t=(await error.context.json()).error}catch(_){}}throw new Error(t||error.message)}
    const x={date:today(),to},d=ed.d;await patch({sent:true,sentLog:[...(d.sentLog||[]),x],...(ed.kind==="offer"&&d.status==="Entwurf"?{status:"Gesendet"}:{})});alert("E-Mail wurde gesendet ✓")}
   catch(err){m.textContent="Fehler: "+(err.message||err);btn.disabled=false}},
@@ -349,7 +351,7 @@ function dunForm(id){const r=byId(id),d=r.data,st=(d.reminders||[]).length,fee=n
     T(STAGES[st]+" – Rechnung "+d.no,80,15,true);T("Datum: "+dde(today()),90);
     doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(doc.splitTextToSize(`zu Rechnung ${d.no} vom ${dde(d.date)}, fällig am ${dde(d.due)}.\n\nOffener Betrag: ${eur(openAmt(r))}\nVerzugszinsen: ${eur(i)}\nMahngebühr: ${eur(fee)}\n\nZu zahlen: ${eur(tot)}\n\nBitte überweisen Sie den Betrag bis spätestens ${dde(o.until)}${S.iban?" auf IBAN "+S.iban:""}. Sollte sich diese Mahnung mit Ihrer Zahlung überschnitten haben, betrachten Sie sie bitte als gegenstandslos.${pp?"\n\n"+pp:""}`.replace(/\u00a0/g," "),170),20,105);
     const pdf=doc.output("datauristring").split(",")[1];
-    const {data,error}=await sb.functions.invoke("send-document",{body:{to:c.email,subject:STAGES[st]+" zu Rechnung "+d.no,text:`Guten Tag ${c.contact||cname(c)},\n\nim Anhang erhalten Sie die ${STAGES[st]} zu Rechnung ${d.no}. Zu zahlen: ${eur(tot).replace(/\u00a0/g," ")} bis ${dde(o.until)}.${pp?"\n\n"+pp:""}\n\nMit freundlichen Grüßen\n${S.owner||S.company||""}`.replace(/\u00a0/g," "),filename:"Mahnung-"+d.no+".pdf",pdf}});
+    const {data,error}=await sb.functions.invoke("send-document",{body:{kind:"dunning",to:c.email,subject:STAGES[st]+" zu Rechnung "+d.no,text:`Guten Tag ${c.contact||cname(c)},\n\nim Anhang erhalten Sie die ${STAGES[st]} zu Rechnung ${d.no}. Zu zahlen: ${eur(tot).replace(/\u00a0/g," ")} bis ${dde(o.until)}.${pp?"\n\n"+pp:""}\n\nMit freundlichen Grüßen\n${S.owner||S.company||""}`.replace(/\u00a0/g," "),filename:"Mahnung-"+d.no+".pdf",pdf}});
     if(error||data?.error)throw new Error(data?.error||error.message);x.mailed=true}catch(err){alert("Versand fehlgeschlagen: "+(err.message||err));return false}}
   else openPrint(`${logo()}<p style="font-size:10px">${sellerLine()}</p><p>${addr(c)}</p><h2>${STAGES[st]}</h2><p>Datum: ${dde(today())}</p><p>zu Rechnung ${esc(d.no)} vom ${dde(d.date)}, fällig am ${dde(d.due)}.</p><p>Offener Betrag: ${eur(openAmt(r))}<br>Verzugszinsen: ${eur(i)}<br>Mahngebühr: ${eur(fee)}<br><b>Zu zahlen: ${eur(tot)}</b></p><p>Bitte überweisen Sie den Betrag bis spätestens <b>${dde(o.until)}</b> auf das unten genannte Konto. Sollte sich diese Mahnung mit Ihrer Zahlung überschnitten haben, betrachten Sie sie bitte als gegenstandslos.</p>${pp?`<p>${esc(pp).replace(/\n/g,"<br>")}</p>`:""}${footer()}`);
   return !!await save("invoice",{...d,reminders:[...(d.reminders||[]),x]},id)})}
