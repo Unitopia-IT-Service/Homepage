@@ -111,7 +111,7 @@ function perSel(){const y=new Date().getFullYear();return `<div class="acc-bar">
 /* ---------- Ansichten ---------- */
 const NAV_PERMISSION={dash:"acc.dashboard",invoice:"acc.invoices.view",offer:"acc.offers.view",customer:"acc.customers.view",dun:"acc.dunning.view",expense:"acc.incoming.view",prot:"acc.protocols.view",books:"acc.bookkeeping.view",cash:"acc.cash.view",afa:"acc.afa.view",tax:"acc.tax.view",reports:"acc.bookkeeping.view",set:"acc.settings.view"};
 const hasAccPermission=key=>accountingProfile?.role==="admin"||accountingPermissions.includes(key);
-const canOpenView=key=>accountingProfile?.role==="admin"||(key==="orders"?(hasAccPermission("acc.invoices.view")||hasAccPermission("acc.offers.view")):!!NAV_PERMISSION[key]&&hasAccPermission(NAV_PERMISSION[key]));
+const canOpenView=key=>accountingProfile?.role==="admin"||(key!=="orders"&&!!NAV_PERMISSION[key]&&hasAccPermission(NAV_PERMISSION[key]));
 const ACTION_PERMISSION={
  invoice:{create:"acc.invoices.create",edit:"acc.invoices.edit",delete:"acc.invoices.delete"},
  offer:{create:"acc.offers.create",edit:"acc.offers.edit",delete:"acc.offers.delete"},
@@ -134,10 +134,10 @@ function enforceActionVisibility(root=document){
  root.querySelectorAll('[data-act="newcat"],[data-act="seed"]').forEach(el=>{el.hidden=!canAction("set","edit")});
 }
 
-function firstAllowedView(){return NAV.find(([key])=>key!=="orders"&&canOpenView(key))?.[0]|| (canOpenView("orders")?"orders":null);}
+function firstAllowedView(){return NAV.find(([key])=>key!=="orders"&&canOpenView(key))?.[0]||null;}
 function render(){
  if(!canOpenView(view))view=firstAllowedView();
- if(!view){$("#acc-nav").innerHTML="";$("#view").innerHTML="";return;}
+ if(!view){$("#acc-nav").innerHTML="";$("#view").innerHTML=`<section class="card"><h2>Buchhaltung &amp; Rechnungen</h2><p class="hint">Dein Buchhaltungszugriff ist aktiv. Aktuell ist jedoch kein einzelner Buchhaltungsbereich zur Ansicht freigegeben. Bitte wende dich an den Inhaber, wenn du einen Bereich benötigst.</p></section>`;return;}
  const visibleNav=NAV.filter(([k])=>canOpenView(k));
  $("#acc-nav").innerHTML=visibleNav.map(([k,t])=>k==="prot"?`<button data-href="annahme.html?from=buchhaltung">${t}</button>`:`<button data-view="${k}" class="${k===view?"on":""}">${t}</button>`).join("");
  const v=$("#view");({dash:vDash,invoice:vDocs,offer:vDocs,customer:vCust,dun:vDun,expense:vExp,orders:vOrders,books:vBooks,cash:vCash,afa:vAfa,tax:vTax,reports:vReports,set:vSet})[view](v);
@@ -489,7 +489,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-act]
     const oldKeys=accountingPermissions.join("|");
     accountingProfile=latest;accountingPermissions=Array.isArray(latest.permissions)?latest.permissions:[];
     if(oldKeys!==accountingPermissions.join("|")){
-     if(!canOpenView(view)){const next=firstAllowedView();if(!next){location.replace("admin.html");return;}view=next;}
+     if(!canOpenView(view)){view=firstAllowedView();}
      render();
     }
    }catch(err){console.warn("Berechtigungen konnten nicht geprüft werden:",err)}
