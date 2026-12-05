@@ -51,6 +51,9 @@
   currentUser=user;$("#login-panel").hidden=true;$("#dashboard").hidden=false;$("#user-label").textContent=user.email;
   const {data:profile}=await sb.from("profiles").select("role,job_title,permissions,active").eq("id",user.id).single();currentProfile=profile;
   if(!profile?.active){await sb.auth.signOut();location.reload();return;}
+  // Eigenes Berechtigungsprofil nach jeder Anmeldung/Neudarstellung live überwachen.
+  profileSignature=JSON.stringify({role:profile.role,active:profile.active,permissions:profile.permissions||[]});
+  watchOwnProfile(user.id);
   const owner=profile.role==="admin";
   const technician=profile.role==="technician";
   const perms=Array.isArray(profile.permissions)?profile.permissions:[];
@@ -180,7 +183,12 @@
   else if(confirm("„"+nameOf(p)+"“ ("+p.email+") wirklich aus dem Teamzugang entfernen?\nDas Konto wird gelöscht und der Zugang ist sofort beendet.")){const {error}=await sb.functions.invoke("manage-team",{body:{action:"remove",user_id:p.id}});if(error){alert(await fnError(error,"manage-team"));return;}await loadTeam();}});
  $("#member-form").addEventListener("submit",async e=>{e.preventDefault();if(!editingMember)return;const f=e.currentTarget.elements,err=$("#member-error"),btn=$("#member-save");err.textContent="";btn.disabled=true;
   const {error}=await sb.functions.invoke("manage-team",{body:{action:"update",user_id:editingMember.id,first_name:f.first_name.value,last_name:f.last_name.value,email:f.email.value,phone:f.phone.value,job_title:getJob("mem"),permissions:getJob("mem")==="Mitarbeiter"?readPermissions("mem"):defaultPermsFor(getJob("mem"))}});btn.disabled=false;
-  if(error){err.textContent=await fnError(error,"manage-team");return;}$("#member-dialog").close();await loadTeam();});
+  if(error){err.textContent=await fnError(error,"manage-team");return;}
+  const changedUserId=editingMember.id;
+  $("#member-dialog").close();await loadTeam();
+  // Bei Änderungen am eigenen Konto sofort neu auswerten; bei anderen Sitzungen greifen Realtime und Polling.
+  if(changedUserId===currentUser.id)await refreshOwnProfile();
+ });
  $("#member-cancel").addEventListener("click",()=>$("#member-dialog").close());
  $("#invite-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,f=form.elements,msg=$("#invite-message"),btn=$("#invite-send");msg.className="";msg.textContent="Einladung wird gesendet …";btn.disabled=true;
   const siteBase=window.UNITOPIA_SITE_BASE();if(!siteBase){msg.className="admin-error";msg.textContent="Bitte in config.js bei SITE_URL die echte Website-Adresse eintragen (oder admin.html über die echte Domain öffnen), sonst führt der Link auf localhost.";btn.disabled=false;return;}
