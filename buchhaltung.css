@@ -12,3 +12,9 @@
 
 .acc-help{background:#0d2b2a;border:1px solid #ffffff20;border-radius:8px;padding:12px 14px;line-height:1.55;margin:10px 0 18px}.acc-help b{color:#d8fff2}.acc-main button:focus-visible,.acc-main input:focus-visible,.acc-main select:focus-visible,#dlg button:focus-visible{outline:2px solid #2DD4BF;outline-offset:2px}
 @media print{.acc-nav,.acc-bar button{display:none!important}}
+/* Eingangsbelege – Positions- und Zahlungseditor */
+.expense-item .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.expense-item label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.expense-item input,.expense-item select{width:100%;min-width:0}
+#expense-payments input,#expense-payments select{min-width:0;max-width:100%}
+@media(max-width:680px){.expense-item .fg{grid-template-columns:1fr}#expense-payments .acc-bar{flex-wrap:wrap}#expense-payments input{flex:1 1 42%}}
